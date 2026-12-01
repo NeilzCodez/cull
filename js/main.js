@@ -21,6 +21,7 @@ function show(id) {
 
 // ---------- Title ----------
 $("#version").textContent = `v${VERSION}`;
+$("#version-badge").textContent = `v${VERSION}`;
 $("#btn-play").addEventListener("click", () => { renderModes(); show("modes"); });
 
 // ---------- Mode select ----------
