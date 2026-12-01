@@ -11,7 +11,11 @@ A roguelike fishing tournament against the clock. Pick a mode, read the lake, ra
 
 ## For beta testers
 - Pick a mode: **Bass Fishing** (fast and high-rep) or **Catfishing** (slow lunker hunting, then the fight).
-- Press and hold on the water to reel. Watch the tension meter: too much and the line snaps, too little and the fish takes line.
+- **Read the lake.** Each day rolls conditions like season, wind, water clarity and cold fronts. Some bass days are artificial only, so no live bait.
+- **Pick 5 cards** for your tackle box: lures for bass, baits and rigs for catfish. Every card costs clock time to play.
+- **At each spot you draw 3.** Each card shows a Read (Strong, Fair, Poor) for this spot and these conditions. Lures can snag and break off. Baits run out.
+- **Fight:** press and hold on the water to reel. Watch the tension meter: too much and the line snaps, too little and the fish takes line.
+- **Cull:** your livewell holds 5. Keep the big ones, then beat the quota at weigh-in. Every minute late costs a pound, and more than 15 minutes late is a DQ.
 - Your progress and best bags are stored in your own browser only.
 - The version number on the title screen shows which build you are playing.
 

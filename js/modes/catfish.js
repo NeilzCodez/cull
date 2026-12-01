@@ -7,7 +7,9 @@ export const catfishMode = {
   tempo: "slow",
   bagSize: 5, // to tune: real catfish formats vary, revisit during playtests
   species: ["channelCat", "blueCat", "flathead"],
-  minutesPerWait: 10,
-  spotMix: { deepHoles: 0.5, openWater: 0.2, shallowCover: 0.1, hazards: 0.2 },
+  castsPerPlay: 2, // one card play = a couple of long waits
+  travelMinutes: 20,
+  quotaLb: 40, // from day sims: big swings, a simple bot clears this about 70% of the time
+  spotMix: { deepHoles: 0.55, openWater: 0.3, shallowCover: 0.15 },
   available: true,
 };

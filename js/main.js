@@ -1,16 +1,22 @@
 import { VERSION } from "./version.js";
 import { MODES } from "./modes/index.js";
-import { SPECIES } from "./data/species.js";
+import { CARDS, POOLS, SPOT_NAMES } from "./data/cards.js";
 import { Clock } from "./engine/clock.js";
 import { Livewell } from "./engine/livewell.js";
+import { TackleBox } from "./engine/deck.js";
+import { rollConditions, conditionTags, describeConditions } from "./engine/conditions.js";
+import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost } from "./engine/fishing.js";
 import { startFight } from "./engine/fight.js";
 import { loadSave, writeSave } from "./engine/save.js";
 
 const $ = (sel) => document.querySelector(sel);
-const screens = ["title", "modes", "fish"];
+const SCREENS = ["title", "modes", "loadout", "day", "results"];
+const START = 6 * 60, WEIGH_IN = 15 * 60;
+const PICKS = 5;
 
 function show(id) {
-  for (const s of screens) $(`#screen-${s}`).hidden = s !== id;
+  for (const s of SCREENS) $(`#screen-${s}`).hidden = s !== id;
+  window.scrollTo(0, 0);
 }
 
 // ---------- Title ----------
@@ -26,97 +32,107 @@ function renderModes() {
     b.className = "mode-card";
     b.disabled = !m.available;
     b.innerHTML = `<strong>${m.name}</strong><span>${m.tagline}</span>${m.available ? "" : "<em>Coming soon</em>"}`;
-    if (m.available) b.addEventListener("click", () => startTest(m));
+    if (m.available) b.addEventListener("click", () => openLoadout(m));
     list.appendChild(b);
   }
 }
 $("#btn-back-title").addEventListener("click", () => show("title"));
 
-// ---------- Fight test (prototype of one tournament day) ----------
-let mode, clock, livewell, fight, pending;
+// ---------- Loadout: read the conditions, pick 5 cards ----------
+let mode, cond, picked;
 
-function startTest(m) {
+function openLoadout(m) {
   mode = m;
-  clock = new Clock();
-  livewell = new Livewell(m.bagSize);
-  $("#fish-mode").textContent = m.name;
-  show("fish");
-  nextFish();
+  cond = rollConditions(m.id);
+  picked = new Set();
+  $("#loadout-mode").textContent = m.name;
+  renderChips($("#loadout-conditions"), cond);
+  $("#loadout-quota").textContent = `Today's quota: ${m.quotaLb} lb. Weigh-in at ${Clock.format(WEIGH_IN)}.`;
+  renderLoadout();
+  show("loadout");
 }
 
-function rollFish() {
-  const id = mode.species[Math.floor(Math.random() * mode.species.length)];
-  const sp = SPECIES[id];
-  // Skew toward smaller fish so trophies feel rare.
-  const r = Math.pow(Math.random(), 2.2);
-  const weightLb = Math.round((sp.minLb + r * (sp.maxLb - sp.minLb)) * 100) / 100;
-  // Bigger fish of a species pull harder and last longer.
-  const size = 0.75 + 0.5 * r;
-  const fight = { ...sp.fight, pull: Math.min(0.95, sp.fight.pull * size), stamina: Math.min(0.95, sp.fight.stamina * size) };
-  return { species: id, name: sp.name, weightLb, alive: true, fight };
+function renderChips(el, c) {
+  el.innerHTML = describeConditions(c).map((t) => `<span class="chip${t === "Artificial only" || t === "Cold front" ? " warn" : ""}">${t}</span>`).join("");
 }
 
-function nextFish() {
-  pending = null;
-  $("#keep-row").hidden = true;
-  $("#btn-next").hidden = true;
-  // Time spent finding the bite: quick casts for bass, a long wait for catfish.
-  const wait = mode.tempo === "slow"
-    ? 10 + Math.floor(Math.random() * 30)
-    : mode.minutesPerCast + Math.floor(Math.random() * 6);
-  clock.spend(wait);
-  setMsg(mode.tempo === "slow" ? `Rod tip loads up after ${wait} minutes. Fish on!` : "Fish on!");
-  updateHud();
-
-  const fish = rollFish();
-  fight?.stop();
-  fight = startFight($("#fight-canvas"), {
-    fish,
-    fight: fish.fight,
-    onEnd: (result) => {
-      clock.spend(mode.tempo === "slow" ? 8 : 2);
-      if (result === "landed") {
-        pending = fish;
-        setMsg(`Landed a ${fish.weightLb} lb ${fish.name}. Keep it or release it?`);
-        $("#keep-row").hidden = false;
-      } else {
-        setMsg(result === "snapped" ? "Too much pressure. The line snapped." : "It ran and spooled you.");
-        $("#btn-next").hidden = false;
-      }
-      updateHud();
-    },
-  });
-}
-
-function decide(keep) {
-  const res = livewell.offer(pending, keep);
-  if (res.action === "kept") setMsg(`Into the livewell: ${pending.weightLb} lb.`);
-  else if (res.action === "culled") setMsg(`Culled a ${res.culled.weightLb} lb fish for this ${pending.weightLb} lb one.`);
-  else setMsg(res.reason ? `Released. It was ${res.reason}.` : "Released.");
-  $("#keep-row").hidden = true;
-  $("#btn-next").hidden = false;
-  updateHud();
-  saveBest();
-}
-
-function saveBest() {
-  const save = loadSave();
-  save.best = save.best || {};
-  const bag = livewell.bagWeight();
-  if (bag > (save.best[mode.id] || 0)) {
-    save.best[mode.id] = bag;
-    writeSave(save);
+function renderLoadout() {
+  const grid = $("#loadout-grid");
+  grid.innerHTML = "";
+  for (const id of POOLS[mode.id]) {
+    const c = CARDS[id];
+    const banned = cond.artificialOnly && c.live;
+    const el = cardEl(c, { selected: picked.has(id), banned });
+    el.disabled = banned;
+    el.addEventListener("click", () => {
+      if (picked.has(id)) picked.delete(id);
+      else if (picked.size < PICKS) picked.add(id);
+      renderLoadout();
+    });
+    grid.appendChild(el);
   }
+  $("#loadout-count").textContent = `${picked.size} of ${PICKS} picked`;
+  $("#btn-start-day").disabled = picked.size !== PICKS;
 }
 
-function updateHud() {
+function cardEl(c, { selected = false, banned = false, footer = "" } = {}) {
+  const b = document.createElement("button");
+  b.className = `card kind-${c.kind}${selected ? " selected" : ""}`;
+  const uses = c.uses ? ` · ${c.uses} uses` : "";
+  b.innerHTML = `
+    <div class="card-top"><span class="card-kind">${c.kind === "boost" ? "rig" : c.kind}</span><span class="card-time">${c.minutes} min</span></div>
+    <strong>${c.name}</strong>
+    <span class="card-where">${c.where}${uses}</span>
+    <span class="card-text">${banned ? "Not allowed today: artificial only." : c.text}</span>
+    ${footer}`;
+  return b;
+}
+
+$("#btn-back-modes-1").addEventListener("click", () => { renderModes(); show("modes"); });
+$("#btn-start-day").addEventListener("click", startDay);
+
+// ---------- Tournament day ----------
+let clock, livewell, box, spot, hand, boosts, caughtHere, pending, fight, busy;
+
+function startDay() {
+  clock = new Clock({ start: START, weighIn: WEIGH_IN });
+  livewell = new Livewell(mode.bagSize);
+  box = new TackleBox([...picked], CARDS);
+  $("#day-mode").textContent = mode.name;
+  renderChips($("#day-conditions"), cond);
+  show("day");
+  newSpot(true);
+}
+
+function spotFor() {
+  let r = Math.random();
+  for (const [k, v] of Object.entries(mode.spotMix)) { r -= v; if (r <= 0) return k; }
+  return "deepHoles";
+}
+
+function newSpot(first = false) {
+  if (!first) clock.spend(mode.travelMinutes);
+  spot = spotFor();
+  hand = box.draw();
+  boosts = freshBoosts();
+  caughtHere = 0;
+  pending = null;
+  busy = false;
+  hideFight();
+  setMsg(first ? `Boats away. First stop: ${SPOT_NAMES[spot]}.` : `Ran ${mode.travelMinutes} minutes to ${SPOT_NAMES[spot]}.`);
+  render();
+}
+
+function render() {
+  const tags = conditionTags(cond, clock.period);
   $("#hud-time").textContent = Clock.format(clock.now);
   const left = clock.remaining;
-  $("#hud-left").textContent = left >= 0 ? `${Math.floor(left / 60)}h ${left % 60}m to weigh-in` : `${-left} min late`;
-  $("#hud-left").classList.toggle("late", left < 0);
-  $("#hud-bag").textContent = `${livewell.bagWeight()} lb`;
-  const best = (loadSave().best || {})[mode.id];
-  $("#hud-best").textContent = best ? `Best: ${best} lb` : "";
+  const hudLeft = $("#hud-left");
+  hudLeft.textContent = left >= 0 ? `${Math.floor(left / 60)}h ${left % 60}m to weigh-in` : `${-left} min late`;
+  hudLeft.classList.toggle("late", left < mode.travelMinutes);
+  const bag = livewell.bagWeight();
+  $("#hud-bag").textContent = `${bag} lb`;
+  $("#hud-quota").textContent = `Quota ${mode.quotaLb} lb${bag >= mode.quotaLb ? " · made it" : ""}`;
 
   const slots = $("#livewell");
   slots.innerHTML = "";
@@ -127,14 +143,143 @@ function updateHud() {
     d.textContent = f ? `${f.weightLb}` : "";
     slots.appendChild(d);
   }
+
+  $("#spot-name").textContent = SPOT_NAMES[spot];
+  $("#spot-info").textContent = `${clock.period[0].toUpperCase() + clock.period.slice(1)} · caught here: ${caughtHere}${boosts.bite > 1 || boosts.hookup > 0 ? " · rig set" : ""}`;
+
+  const handEl = $("#hand");
+  handEl.innerHTML = "";
+  for (const id of hand) {
+    const c = CARDS[id];
+    const lost = !box.box.includes(id);
+    const empty = box.usesLeft(id) <= 0;
+    const banned = cond.artificialOnly && c.live;
+    const used = c.kind === "boost" && boosts.used?.includes(id);
+    let footer = "";
+    if (c.kind !== "boost" && !lost && !empty && !banned) {
+      const p = biteChance({ card: c, mode, spot, tags, boosts, caughtHere }) / BASE_BITE[mode.tempo];
+      const read = p >= 1.2 ? ["Strong", "good"] : p >= 0.75 ? ["Fair", "fair"] : ["Poor", "poor"];
+      footer = `<span class="card-read ${read[1]}">Read: ${read[0]}</span>`;
+    }
+    if (c.uses) footer += `<span class="card-uses">${box.usesLeft(id)} left</span>`;
+    const el = cardEl(c, { banned, footer });
+    const off = lost || empty || banned || used || busy || pending;
+    el.disabled = !!off;
+    if (lost) el.querySelector(".card-text").textContent = "Lost to a snag.";
+    else if (empty) el.querySelector(".card-text").textContent = "Out of bait for today.";
+    else if (used) el.querySelector(".card-text").textContent = "Rigged up for this spot.";
+    el.addEventListener("click", () => play(id));
+    handEl.appendChild(el);
+  }
+
+  $("#btn-move").disabled = !!(busy || pending);
+  $("#btn-weigh").disabled = !!(busy || pending);
 }
 
-function setMsg(t) { $("#fish-msg").textContent = t; }
+function play(id) {
+  const c = CARDS[id];
+  if (c.kind === "boost") {
+    clock.spend(c.minutes);
+    applyBoost(boosts, c.boost);
+    boosts.used = [...(boosts.used || []), id];
+    setMsg(`${c.name} set. ${c.text}`);
+    return render();
+  }
+
+  const tags = conditionTags(cond, clock.period);
+  const r = playCard({ card: c, mode, spot, tags, boosts, caughtHere });
+  clock.spend(r.minutes);
+  if (c.kind === "bait") box.spend(id);
+
+  if (!r.bite) {
+    if (c.kind === "lure" && Math.random() < c.snag) {
+      box.lose(id);
+      setMsg(`${r.minutes} minutes and nothing, then the ${c.name} snagged and broke off. It's gone.`);
+    } else {
+      setMsg(mode.tempo === "slow" ? `Waited ${r.minutes} minutes. Not a tap.` : `${r.minutes} minutes of casting. Nothing.`);
+    }
+    return render();
+  }
+
+  if (!hookset(c, boosts)) {
+    setMsg(mode.tempo === "slow" ? "The rod loaded up, then went slack. Missed it." : "Blowup! Swung and missed.");
+    return render();
+  }
+
+  const fish = rollFish(mode, c, boosts);
+  busy = true;
+  setMsg(mode.tempo === "slow" ? `Rod tip loads up after ${r.minutes} minutes. Fish on!` : `Fish on after ${r.minutes} minutes!`);
+  render();
+  showFight();
+  fight = startFight($("#fight-canvas"), {
+    fish,
+    fight: fish.fight,
+    onEnd: (result) => {
+      clock.spend(mode.tempo === "slow" ? 8 : 2);
+      busy = false;
+      if (result === "landed") {
+        pending = fish;
+        setMsg(`Landed a ${fish.weightLb} lb ${fish.name}. Keep it or release it?`);
+        $("#keep-row").hidden = false;
+      } else {
+        setMsg(result === "snapped" ? "Too much pressure. The line snapped." : "It ran and spooled you.");
+        setTimeout(hideFight, 900);
+      }
+      render();
+    },
+  });
+}
+
+function decide(keep) {
+  const res = livewell.offer(pending, keep);
+  if (res.action === "kept") { setMsg(`Into the livewell: ${pending.weightLb} lb.`); caughtHere++; }
+  else if (res.action === "culled") { setMsg(`Culled a ${res.culled.weightLb} lb fish for this ${pending.weightLb} lb one.`); caughtHere++; }
+  else setMsg(res.reason ? `Released. It was ${res.reason}.` : "Released.");
+  pending = null;
+  $("#keep-row").hidden = true;
+  hideFight();
+  render();
+}
+
+function showFight() { $("#fight-wrap").hidden = false; $("#hand").hidden = true; }
+function hideFight() { fight?.stop(); $("#fight-wrap").hidden = true; $("#hand").hidden = false; $("#keep-row").hidden = true; }
+function setMsg(t) { $("#day-msg").textContent = t; }
 
 $("#btn-keep").addEventListener("click", () => decide(true));
 $("#btn-release").addEventListener("click", () => decide(false));
-$("#btn-next").addEventListener("click", nextFish);
-$("#btn-back-modes").addEventListener("click", () => { fight?.stop(); renderModes(); show("modes"); });
+$("#btn-move").addEventListener("click", () => newSpot());
+$("#btn-weigh").addEventListener("click", weighIn);
+$("#btn-quit-day").addEventListener("click", () => { hideFight(); renderModes(); show("modes"); });
+
+// ---------- Weigh-in ----------
+function weighIn() {
+  clock.spend(mode.travelMinutes);
+  const late = clock.lateResult();
+  const raw = livewell.bagWeight();
+  const final = late.disqualified ? 0 : Math.max(0, Math.round((raw - late.penaltyLb) * 100) / 100);
+  const made = !late.disqualified && final >= mode.quotaLb;
+
+  const save = loadSave();
+  save.best = save.best || {};
+  const isBest = final > (save.best[mode.id] || 0);
+  if (isBest) { save.best[mode.id] = final; writeSave(save); }
+
+  $("#results-title").textContent = late.disqualified ? "Disqualified" : made ? "Made the cut" : "Short of the quota";
+  const lines = [
+    `Checked in at ${Clock.format(clock.now)}.`,
+    `Bag: ${livewell.fish.length} fish, ${raw} lb.`,
+  ];
+  if (late.late) lines.push(late.disqualified ? `${late.late} minutes late. Past the 15 minute cutoff.` : `${late.late} minutes late: minus ${late.penaltyLb} lb.`);
+  lines.push(`Final weight: ${final} lb. Quota: ${mode.quotaLb} lb.`);
+  if (isBest && final > 0) lines.push("New personal best for this mode.");
+  $("#results-body").innerHTML = lines.map((l) => `<p>${l}</p>`).join("");
+  $("#results-fish").innerHTML = [...livewell.fish].sort((a, b) => b.weightLb - a.weightLb)
+    .map((f) => `<li><span>${f.name}</span><span>${f.weightLb} lb</span></li>`).join("");
+  show("results");
+}
+
+$("#btn-again").addEventListener("click", () => openLoadout(mode));
+$("#btn-results-modes").addEventListener("click", () => { renderModes(); show("modes"); });
 
 show("title");
 

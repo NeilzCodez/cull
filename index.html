@@ -35,23 +35,60 @@
       <div id="mode-list" class="mode-list"></div>
     </section>
 
-    <section id="screen-fish" class="screen" hidden>
+    <section id="screen-loadout" class="screen" hidden>
       <header class="bar">
-        <button id="btn-back-modes" class="ghost">Modes</button>
-        <h2 id="fish-mode"></h2>
+        <button id="btn-back-modes-1" class="ghost">Modes</button>
+        <h2 id="loadout-mode"></h2>
+      </header>
+      <div>
+        <p class="label">Today's conditions</p>
+        <div id="loadout-conditions" class="chips"></div>
+        <p id="loadout-quota" class="sub"></p>
+      </div>
+      <p class="lead">Read the lake, then pick 5 cards for your tackle box. At every spot you draw 3 of them.</p>
+      <div id="loadout-grid" class="card-grid"></div>
+      <div class="sticky-row">
+        <span id="loadout-count"></span>
+        <button id="btn-start-day" class="primary" disabled>Launch the boat</button>
+      </div>
+    </section>
+
+    <section id="screen-day" class="screen" hidden>
+      <header class="bar">
+        <button id="btn-quit-day" class="ghost">Quit</button>
+        <h2 id="day-mode"></h2>
+        <div id="day-conditions" class="chips"></div>
       </header>
       <div class="hud">
         <div><span class="label">Time</span><span id="hud-time"></span><span id="hud-left" class="sub"></span></div>
-        <div><span class="label">Bag</span><span id="hud-bag"></span><span id="hud-best" class="sub"></span></div>
+        <div><span class="label">Bag</span><span id="hud-bag"></span><span id="hud-quota" class="sub"></span></div>
       </div>
       <div id="livewell" class="livewell" aria-label="Livewell"></div>
-      <canvas id="fight-canvas" class="fight"></canvas>
-      <p id="fish-msg" class="msg"></p>
+      <div class="spot">
+        <strong id="spot-name"></strong>
+        <span id="spot-info" class="sub"></span>
+      </div>
+      <div id="hand" class="hand"></div>
+      <div id="fight-wrap" hidden><canvas id="fight-canvas" class="fight"></canvas></div>
+      <p id="day-msg" class="msg"></p>
       <div id="keep-row" class="row" hidden>
         <button id="btn-keep" class="primary">Keep</button>
         <button id="btn-release" class="ghost">Release</button>
       </div>
-      <div class="row"><button id="btn-next" class="primary" hidden>Next cast</button></div>
+      <div class="row">
+        <button id="btn-move" class="ghost">Move spots</button>
+        <button id="btn-weigh" class="ghost">Head to weigh-in</button>
+      </div>
+    </section>
+
+    <section id="screen-results" class="screen center" hidden>
+      <h2 id="results-title" class="results-title"></h2>
+      <div id="results-body" class="results-body"></div>
+      <ul id="results-fish" class="results-fish"></ul>
+      <div class="row">
+        <button id="btn-again" class="primary">Fish another day</button>
+        <button id="btn-results-modes" class="ghost">Modes</button>
+      </div>
     </section>
   </main>
   <script type="module" src="js/main.js"></script>

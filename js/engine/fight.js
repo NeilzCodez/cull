@@ -49,12 +49,12 @@ export function startFight(canvas, { fish, fight, onEnd }) {
     if (surging) s.surge -= dt;
 
     if (s.holding) {
-      s.tension += (10 + 28 * pull + (surging ? 55 : 0)) * dt;
+      s.tension += (10 + 28 * pull + (surging ? 55 : 0)) * (fight.tension || 1) * dt;
       s.distance -= (16 - 7 * pull) * dt;
       s.stamina -= (0.06 + 0.12 * (s.tension / 100)) * (1.15 - fight.stamina) * dt * 2;
     } else {
       s.tension -= 40 * dt;
-      s.distance += (3 + 9 * pull + (surging ? 14 : 0)) * dt;
+      s.distance += (3 + 9 * pull + (surging ? 14 : 0)) * (0.3 + 0.7 * s.stamina) * dt; // tired fish take less line
       s.stamina += 0.015 * dt;
     }
 
