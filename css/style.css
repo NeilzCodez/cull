@@ -1,0 +1,92 @@
+:root {
+  --bg: #041a21;
+  --panel: #0a2a33;
+  --line: rgba(94, 234, 212, 0.18);
+  --accent: #5eead4;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  min-height: 100%;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.screen { display: flex; flex-direction: column; gap: 14px; min-height: calc(100vh - 32px); }
+.screen[hidden] { display: none; }
+.center { align-items: center; justify-content: center; text-align: center; }
+
+.logo { font-size: clamp(64px, 16vw, 140px); font-weight: 800; letter-spacing: 0.12em; margin: 0; padding-left: 0.12em; color: var(--accent); }
+.tagline { color: var(--muted); font-size: 18px; margin: 0 0 12px; }
+.version { color: var(--muted); font-size: 13px; opacity: 0.7; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  font-size: 17px;
+  border-radius: 12px;
+  padding: 14px 26px;
+  min-height: 48px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  touch-action: manipulation;
+}
+.primary { background: var(--accent); color: #032027; border-color: var(--accent); }
+.ghost { background: transparent; color: var(--text); }
+button:disabled { opacity: 0.45; cursor: default; }
+
+.bar { display: flex; align-items: center; gap: 14px; }
+.bar h2 { margin: 0; font-size: 22px; }
+
+.mode-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mode-card {
+  display: flex; flex-direction: column; gap: 6px; text-align: left;
+  background: var(--panel); color: var(--text); padding: 20px; min-height: 120px;
+}
+.mode-card strong { font-size: 20px; }
+.mode-card span { color: var(--muted); font-weight: 400; }
+.mode-card em { color: var(--warn); font-style: normal; font-size: 14px; }
+
+.hud { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hud > div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; }
+.hud .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+.hud span:nth-child(2) { font-size: 22px; font-weight: 800; }
+.hud .sub { color: var(--muted); font-size: 13px; }
+.hud .sub.late { color: var(--danger); }
+
+.livewell { display: flex; gap: 8px; }
+.slot {
+  flex: 1; height: 44px; border-radius: 10px; border: 1px dashed var(--line);
+  display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--muted);
+}
+.slot.filled { border-style: solid; border-color: var(--accent); color: var(--text); background: rgba(94, 234, 212, 0.08); }
+
+.fight {
+  width: 100%;
+  height: min(52vh, 460px);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  touch-action: none; /* stops the iPad from scrolling or zooming while you reel */
+}
+
+.msg { min-height: 1.4em; margin: 0; text-align: center; font-size: 17px; }
+.row { display: flex; gap: 12px; justify-content: center; }
+.row[hidden] { display: none; }
