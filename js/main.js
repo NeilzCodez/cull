@@ -3,9 +3,9 @@ import { MODES } from "./modes/index.js";
 import { CARDS, POOLS, SPOT_NAMES } from "./data/cards.js";
 import { Clock } from "./engine/clock.js";
 import { Livewell } from "./engine/livewell.js";
-import { TackleBox } from "./engine/deck.js";
+import { TackleBox, shuffle } from "./engine/deck.js";
 import { rollConditions, conditionTags, describeConditions } from "./engine/conditions.js";
-import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost, baitUsed, catchBait, CATCH_BAIT_MINUTES } from "./engine/fishing.js";
+import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost, baitUsed, catchBait, CATCH_BAIT_MINUTES, WEIGH_MINUTES } from "./engine/fishing.js";
 import { startFight } from "./engine/fight.js";
 import { loadSave, writeSave } from "./engine/save.js";
 
@@ -93,7 +93,7 @@ $("#btn-back-modes-1").addEventListener("click", () => { renderModes(); show("mo
 $("#btn-start-day").addEventListener("click", startDay);
 
 // ---------- Tournament day ----------
-let clock, livewell, box, spot, hand, boosts, caughtHere, pending, fight, busy;
+let clock, livewell, box, spot, hand, boosts, caughtHere, pending, fight, busy, offer, culling;
 
 function startDay() {
   clock = new Clock({ start: START, weighIn: WEIGH_IN });
@@ -118,9 +118,45 @@ function newSpot(first = false) {
   boosts = freshBoosts();
   caughtHere = 0;
   pending = null;
+  culling = false;
   busy = false;
+  offer = first ? null : buildOffer();
   hideFight();
-  setMsg(first ? `Boats away. First stop: ${SPOT_NAMES[spot]}.` : `Ran ${mode.travelMinutes} minutes to ${SPOT_NAMES[spot]}.`);
+  const arrive = first ? `Boats away. First stop: ${SPOT_NAMES[spot]}.` : `Ran ${mode.travelMinutes} minutes to ${SPOT_NAMES[spot]}.`;
+  setMsg(offer ? `${arrive} Pick a card for your tackle box, or skip.` : arrive);
+  render();
+}
+
+// Every move offers 2 choices: a new card from your mode's pool, or a refill for a bait you're low on.
+function buildOffer() {
+  const options = [];
+  for (const id of POOLS[mode.id]) {
+    const c = CARDS[id];
+    if (cond.artificialOnly && c.live) continue;
+    if (!box.box.includes(id)) options.push({ type: "card", id });
+    else if (c.uses && box.usesLeft(id) < c.uses) options.push({ type: "refill", id, n: 3 });
+  }
+  const picks = shuffle(options).slice(0, 2);
+  return picks.length ? picks : null;
+}
+
+function takeOffer(o) {
+  const c = CARDS[o.id];
+  if (o.type === "card") {
+    box.addCard(o.id);
+    if (!hand.includes(o.id)) hand.push(o.id); // new cards go straight into your hand here
+    setMsg(`${c.name} added to your tackle box.`);
+  } else {
+    box.addBait(o.id, o.n);
+    setMsg(`Restocked: +${o.n} ${c.name}.`);
+  }
+  offer = null;
+  render();
+}
+
+function skipOffer() {
+  offer = null;
+  setMsg("Skipped. Keep the box lean.");
   render();
 }
 
@@ -131,18 +167,36 @@ function render() {
   const hudLeft = $("#hud-left");
   hudLeft.textContent = left >= 0 ? `${Math.floor(left / 60)}h ${left % 60}m to weigh-in` : `${-left} min late`;
   hudLeft.classList.toggle("late", left < mode.travelMinutes);
-  const bag = livewell.bagWeight();
-  $("#hud-bag").textContent = `${bag} lb`;
-  $("#hud-quota").textContent = `Quota ${mode.quotaLb} lb${bag >= mode.quotaLb ? " · made it" : ""}`;
+  const bag = livewell.estimatedBag();
+  const exact = livewell.allWeighed;
+  $("#hud-bag").textContent = `${exact ? "" : "~"}${bag} lb`;
+  $("#hud-quota").textContent = `Quota ${mode.quotaLb} lb${bag >= mode.quotaLb ? (exact ? " · made it" : " · looks like it") : ""}${exact ? "" : " · ~ = your guess"}`;
 
   const slots = $("#livewell");
   slots.innerHTML = "";
   for (let i = 0; i < livewell.bagSize; i++) {
     const f = livewell.fish[i];
-    const d = document.createElement("div");
-    d.className = "slot" + (f ? " filled" : "");
-    d.textContent = f ? `${f.weightLb}` : "";
+    const d = document.createElement("button");
+    d.className = "slot" + (f ? " filled" : "") + (f?.weighed ? " weighed" : "") + (culling && f ? " cullable" : "");
+    d.textContent = f ? (f.weighed ? `${f.weightLb}` : `~${f.estLb}`) : "";
+    d.title = f ? f.name : "Empty";
+    d.disabled = !f || busy || (!culling && (f.weighed || !!pending || !!offer));
+    if (f) d.addEventListener("click", () => slotTap(i));
     slots.appendChild(d);
+  }
+
+  const offerEl = $("#offer");
+  offerEl.hidden = !offer;
+  const offerCards = $("#offer-cards");
+  offerCards.innerHTML = "";
+  for (const o of offer || []) {
+    const c = CARDS[o.id];
+    const footer = o.type === "refill"
+      ? `<span class="card-read good">Refill: +${o.n} (you have ${box.usesLeft(o.id)})</span>`
+      : `<span class="card-read good">New card</span>`;
+    const el = cardEl(c, { footer });
+    el.addEventListener("click", () => takeOffer(o));
+    offerCards.appendChild(el);
   }
 
   $("#spot-name").textContent = SPOT_NAMES[spot];
@@ -164,7 +218,7 @@ function render() {
     }
     if (c.uses) footer += `<span class="card-uses">${box.usesLeft(id)} left</span>`;
     const el = cardEl(c, { banned, footer });
-    const off = lost || empty || banned || used || busy || pending;
+    const off = lost || empty || banned || used || busy || pending || offer;
     el.disabled = !!off;
     if (lost) el.querySelector(".card-text").textContent = "Lost to a snag.";
     else if (empty) el.querySelector(".card-text").textContent = "Out of bait for today.";
@@ -175,16 +229,39 @@ function render() {
 
   const catchBtn = $("#btn-catch-bait");
   catchBtn.hidden = !mode.canCatchBait;
-  catchBtn.disabled = !!(busy || pending);
+  catchBtn.disabled = !!(busy || pending || offer);
   catchBtn.textContent = `Catch bait (${CATCH_BAIT_MINUTES} min)`;
   const anyBait = box.box.some((id) => CARDS[id].kind !== "bait" || box.usesLeft(id) > 0);
   const outMsg = mode.canCatchBait ? "Out of bait. Catch more with the cast net." : "Out of bait.";
   const msgEl = $("#day-msg");
   if (!anyBait && !busy && !pending && !msgEl.textContent.includes(outMsg)) msgEl.textContent += ` ${outMsg}`;
 
-  $("#btn-move").disabled = !!(busy || pending);
-  $("#btn-weigh").disabled = !!(busy || pending);
+  $("#btn-move").disabled = !!(busy || pending || offer);
+  $("#btn-weigh").disabled = !!(busy || pending || offer);
+  $("#btn-keep").hidden = culling;
+  $("#btn-scale").hidden = !pending || pending.weighed;
+  $("#btn-scale").textContent = `Weigh it (${WEIGH_MINUTES} min)`;
 }
+
+// Tapping a livewell fish: cull it (when choosing what to cull) or put it on the scale.
+function slotTap(i) {
+  const f = livewell.fish[i];
+  if (culling) {
+    const culled = livewell.cullAt(i, pending);
+    caughtHere++;
+    setMsg(`Culled the ${shown(culled)} lb ${culled.name}. ${pending.name} goes in the livewell.${culled.weighed ? "" : ` (It actually weighed ${culled.weightLb} lb.)`}`);
+    pending = null;
+    culling = false;
+    hideFight();
+    return render();
+  }
+  clock.spend(WEIGH_MINUTES);
+  f.weighed = true;
+  setMsg(`On the scale: ${f.name}, ${f.weightLb} lb. You guessed ${f.estLb}.`);
+  render();
+}
+
+const shown = (f) => (f.weighed ? f.weightLb : `~${f.estLb}`);
 
 function play(id) {
   const c = CARDS[id];
@@ -231,7 +308,7 @@ function play(id) {
       busy = false;
       if (result === "landed") {
         pending = fish;
-        setMsg(`Landed a ${fish.weightLb} lb ${fish.name}. Keep it or release it?`);
+        setMsg(`Landed a ${fish.name}. Looks like about ${fish.estLb} lb. Keep it, weigh it, or release it?`);
         $("#keep-row").hidden = false;
       } else {
         setMsg(result === "snapped" ? "Too much pressure. The line snapped." : "It ran and spooled you.");
@@ -243,13 +320,29 @@ function play(id) {
 }
 
 function decide(keep) {
-  const res = livewell.offer(pending, keep);
-  if (res.action === "kept") { setMsg(`Into the livewell: ${pending.weightLb} lb.`); caughtHere++; }
-  else if (res.action === "culled") { setMsg(`Culled a ${res.culled.weightLb} lb fish for this ${pending.weightLb} lb one.`); caughtHere++; }
-  else setMsg(res.reason ? `Released. It was ${res.reason}.` : "Released.");
+  if (keep && !livewell.full) {
+    livewell.place(pending);
+    caughtHere++;
+    setMsg(`Into the livewell: ${shown(pending)} lb.`);
+  } else if (keep) {
+    // Livewell is full: the player chooses what to cull.
+    culling = true;
+    setMsg(`Livewell's full. Tap the fish you want to cull for this ${shown(pending)} lb ${pending.name}, or release it.`);
+    return render();
+  } else {
+    setMsg(culling ? `Released the ${shown(pending)} lb ${pending.name}. The livewell stays the same.` : "Released.");
+  }
   pending = null;
+  culling = false;
   $("#keep-row").hidden = true;
   hideFight();
+  render();
+}
+
+function weighPending() {
+  clock.spend(WEIGH_MINUTES);
+  pending.weighed = true;
+  setMsg(`On the scale: ${pending.weightLb} lb. You guessed ${pending.estLb}. Keep it or release it?`);
   render();
 }
 
@@ -259,6 +352,8 @@ function setMsg(t) { $("#day-msg").textContent = t; }
 
 $("#btn-keep").addEventListener("click", () => decide(true));
 $("#btn-release").addEventListener("click", () => decide(false));
+$("#btn-scale").addEventListener("click", weighPending);
+$("#btn-skip-offer").addEventListener("click", skipOffer);
 $("#btn-move").addEventListener("click", () => newSpot());
 $("#btn-catch-bait").addEventListener("click", () => {
   clock.spend(CATCH_BAIT_MINUTES);
@@ -290,14 +385,15 @@ function weighIn() {
   $("#results-title").textContent = late.disqualified ? "Disqualified" : made ? "Made the cut" : "Short of the quota";
   const lines = [
     `Checked in at ${Clock.format(clock.now)}.`,
-    `Bag: ${livewell.fish.length} fish, ${raw} lb.`,
+    `Bag: ${livewell.fish.length} fish, ${raw} lb on the official scale.`,
   ];
+  if (!livewell.allWeighed) lines.push(`Your eyeball total was ${livewell.estimatedBag()} lb.`);
   if (late.late) lines.push(late.disqualified ? `${late.late} minutes late. Past the 15 minute cutoff.` : `${late.late} minutes late: minus ${late.penaltyLb} lb.`);
   lines.push(`Final weight: ${final} lb. Quota: ${mode.quotaLb} lb.`);
   if (isBest && final > 0) lines.push("New personal best for this mode.");
   $("#results-body").innerHTML = lines.map((l) => `<p>${l}</p>`).join("");
   $("#results-fish").innerHTML = [...livewell.fish].sort((a, b) => b.weightLb - a.weightLb)
-    .map((f) => `<li><span>${f.name}</span><span>${f.weightLb} lb</span></li>`).join("");
+    .map((f) => `<li><span>${f.name}</span><span>${f.weightLb} lb${f.weighed ? "" : ` <em>(guessed ${f.estLb})</em>`}</span></li>`).join("");
   show("results");
 }
 

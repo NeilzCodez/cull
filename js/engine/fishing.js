@@ -50,8 +50,16 @@ export function rollFish(mode, card, boosts) {
     stamina: Math.min(0.95, sp.fight.stamina * scale),
     tension: card.tension || 1,
   };
-  return { species: id, name: sp.name, weightLb, alive: true, fight };
+  return { species: id, name: sp.name, weightLb, estLb: eyeball(weightLb), weighed: false, alive: true, fight };
 }
+
+// Eyeballing a fish: usually within about 12%, rounded to the quarter pound.
+export function eyeball(weightLb) {
+  const g = (Math.random() + Math.random() + Math.random() - 1.5) * 0.24; // rough bell curve, about +/-12%
+  return Math.max(0.25, Math.round(weightLb * (1 + g) * 4) / 4);
+}
+
+export const WEIGH_MINUTES = 1;
 
 export function freshBoosts() {
   return { bite: 1, size: 1, hookup: 0 };

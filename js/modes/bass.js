@@ -10,7 +10,7 @@ export const bassMode = {
   species: ["largemouth", "smallmouth"],
   castsPerPlay: 5, // one card play = a flurry of casts
   travelMinutes: 20,
-  quotaLb: 15, // from day sims: a simple bot clears this about 75% of the time
+  quotaLb: 18, // from day sims (v0.3.0): a simple bot with random picks clears this about 70% of the time
   spotMix: { shallowCover: 0.45, openWater: 0.35, deepHoles: 0.2 },
   available: true,
 };

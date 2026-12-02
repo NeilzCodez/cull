@@ -36,6 +36,12 @@ export class TackleBox {
     return this.uses[id];
   }
 
+  // Add a new card to the box (from a card offer).
+  addCard(id) {
+    if (!this.box.includes(id)) this.box.push(id);
+    if (this.cards[id].uses) this.uses[id] = (this.uses[id] || 0) + this.cards[id].uses;
+  }
+
   // Add bait you caught yourself. Puts the card in the box if it wasn't there.
   addBait(id, n) {
     if (!this.box.includes(id)) this.box.push(id);
