@@ -27,9 +27,17 @@ $("#btn-play").addEventListener("click", () => { sound.unlock(); sound.calm(); r
 
 // Sound toggle (bottom right). iPad needs a tap before any audio can start, so any first tap unlocks it.
 const soundBtn = $("#btn-sound");
-const paintSound = () => { soundBtn.textContent = sound.enabled ? "Sound on" : "Sound off"; soundBtn.classList.toggle("off", !sound.enabled); };
+const volSlider = $("#vol");
+const paintSound = () => {
+  const on = sound.enabled && sound.volume > 0;
+  soundBtn.textContent = on ? "Sound" : "Muted";
+  soundBtn.classList.toggle("off", !on);
+  volSlider.value = Math.round(sound.volume * 100);
+  $("#vol-label").textContent = `${Math.round(sound.volume * 100)}%`;
+};
 paintSound();
 soundBtn.addEventListener("click", () => { sound.unlock(); sound.toggle(); sound.calm(); paintSound(); });
+volSlider.addEventListener("input", () => { sound.unlock(); sound.setVolume(volSlider.value / 100); paintSound(); });
 document.addEventListener("pointerdown", () => { sound.unlock(); }, { once: true });
 
 // ---------- Mode select ----------

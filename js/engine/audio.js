@@ -6,10 +6,14 @@
 // Plus one-shot sounds for casts, bites, splashes, snaps, the livewell and the scale.
 
 const PREF_KEY = "cull.sound";
+const VOL_KEY = "cull.volume";
+const DEFAULT_VOLUME = 0.3; // start quiet; players turn it up
+const MAX_GAIN = 0.6;       // the slider at 100% is still well below full scale
 
 let ctx = null;
 let master, ambBus, padBus, fxBus, fightBus;
 let enabled = readPref();
+let volume = readVolume();
 let fightOn = false;
 let beatTimer = 0, clickTimer = 0;
 let tensionOsc, tensionGain, tensionFilter;
@@ -21,9 +25,26 @@ function readPref() {
 function writePref(on) {
   try { localStorage.setItem(PREF_KEY, on ? "on" : "off"); } catch {}
 }
+function readVolume() {
+  try {
+    const v = parseFloat(localStorage.getItem(VOL_KEY));
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : DEFAULT_VOLUME;
+  } catch { return DEFAULT_VOLUME; }
+}
+function targetGain() {
+  return enabled ? volume * volume * MAX_GAIN : 0; // squared so the slider feels even to the ear
+}
 
 export const sound = {
   get enabled() { return enabled; },
+  get volume() { return volume; },
+
+  setVolume(v) {
+    volume = Math.min(1, Math.max(0, v));
+    try { localStorage.setItem(VOL_KEY, String(volume)); } catch {}
+    if (volume > 0 && !enabled) { enabled = true; writePref(true); }
+    if (ctx) ramp(master.gain, targetGain(), 0.08);
+  },
 
   // Must be called from a tap or click: iPad Safari only allows audio to start after a user gesture.
   unlock() {
@@ -34,6 +55,7 @@ export const sound = {
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
       ctx = new AC();
       build();
+      ramp(master.gain, targetGain(), 2.5); // fade in instead of starting at full level
     }
     if (ctx.state === "suspended") ctx.resume();
   },
@@ -41,7 +63,7 @@ export const sound = {
   toggle() {
     enabled = !enabled;
     writePref(enabled);
-    if (ctx) ramp(master.gain, enabled ? 0.9 : 0, 0.3);
+    if (ctx) ramp(master.gain, targetGain(), 0.3);
     return enabled;
   },
 
@@ -60,7 +82,7 @@ export const sound = {
     beatTimer = 0;
     ramp(padBus.gain, 0.12, 0.4);
     ramp(ambBus.gain, 0.25, 0.4);
-    ramp(fightBus.gain, 1, 0.2);
+    ramp(fightBus.gain, 0.6, 0.4);
   },
 
   // Called every animation frame during a fight with the fight state.
@@ -73,14 +95,14 @@ export const sound = {
     if (beatTimer <= 0) {
       const bpm = 90 + 80 * t;
       beatTimer = 60 / bpm;
-      kick(0.55 + 0.35 * t);
+      kick(0.4 + 0.25 * t);
     }
 
     // Tension tone climbs with tension while you reel.
     const now = ctx.currentTime;
     tensionOsc.frequency.setTargetAtTime(90 + 260 * t, now, 0.05);
     tensionFilter.frequency.setTargetAtTime(400 + 2200 * t, now, 0.05);
-    tensionGain.gain.setTargetAtTime(s.holding ? 0.025 + 0.06 * t : 0.008, now, 0.08);
+    tensionGain.gain.setTargetAtTime(s.holding ? 0.015 + 0.035 * t : 0.005, now, 0.08);
 
     // Drag clicks when the fish is pulling line off the reel.
     if (!s.holding) {
@@ -98,7 +120,7 @@ export const sound = {
     if (!ctx) return;
     thunk(0.9);
     swish(0.35, 300, 2400, 0.35);
-    later(0.05, () => chord([220, 277.2, 329.6, 440], 0.5, 0.9, "sawtooth", 1400));
+    later(0.05, () => chord([220, 277.2, 329.6, 440], 0.5, 0.5, "triangle", 1400));
   },
   miss() { if (ctx) { tone(330, 0.12, 0.25, "triangle", 220); later(0.12, () => tone(247, 0.25, 0.22, "triangle", 160)); } },
   landed() {
@@ -122,13 +144,13 @@ export const sound = {
 // ---------- setup ----------
 function build() {
   master = ctx.createGain();
-  master.gain.value = enabled ? 0.9 : 0;
+  master.gain.value = 0;
   const comp = ctx.createDynamicsCompressor();
   master.connect(comp).connect(ctx.destination);
 
   ambBus = bus(0.55);
   padBus = bus(0.5);
-  fxBus = bus(0.8);
+  fxBus = bus(0.55);
   fightBus = bus(0);
 
   buildWater();

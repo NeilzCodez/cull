@@ -173,18 +173,30 @@ button.slot.filled:not(:disabled) { cursor: pointer; }
 .results-fish em { color: var(--muted); font-style: normal; font-size: 14px; }
 
 /* Sound toggle, bottom right */
-.sound-toggle {
+.sound-ctl {
   position: fixed;
   right: max(10px, env(safe-area-inset-right));
   bottom: max(8px, env(safe-area-inset-bottom));
   z-index: 50;
-  font-size: 13px;
-  min-height: 34px;
-  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
   border-radius: 999px;
-  background: rgba(4, 26, 33, 0.9);
+  background: rgba(4, 26, 33, 0.92);
+  border: 1px solid var(--line);
+}
+.sound-toggle {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: transparent;
   color: var(--accent);
   border: 1px solid var(--line);
 }
 .sound-toggle.off { color: var(--muted); }
-.sticky-row { padding-right: 130px; padding-left: 90px; }
+#vol { width: 110px; accent-color: var(--accent); touch-action: pan-x; }
+.vol-label { font-size: 12px; color: var(--muted); min-width: 32px; text-align: right; }
+.sticky-row { padding-right: 260px; padding-left: 90px; }
+@media (max-width: 600px) { #vol { width: 70px; } .sticky-row { padding-right: 16px; padding-bottom: 60px; } }

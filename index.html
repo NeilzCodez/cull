@@ -98,7 +98,11 @@
     </section>
   </main>
   <div id="version-badge" class="version-badge" aria-label="Game version"></div>
-  <button id="btn-sound" class="sound-toggle" aria-label="Toggle sound">Sound on</button>
+  <div class="sound-ctl">
+    <button id="btn-sound" class="sound-toggle" aria-label="Mute or unmute">Sound</button>
+    <input id="vol" type="range" min="0" max="100" step="1" aria-label="Volume">
+    <span id="vol-label" class="vol-label"></span>
+  </div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
