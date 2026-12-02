@@ -8,6 +8,7 @@ import { rollConditions, conditionTags, describeConditions } from "./engine/cond
 import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost, baitUsed, catchBait, CATCH_BAIT_MINUTES, WEIGH_MINUTES } from "./engine/fishing.js";
 import { startFight } from "./engine/fight.js";
 import { loadSave, writeSave } from "./engine/save.js";
+import { sound } from "./engine/audio.js";
 
 const $ = (sel) => document.querySelector(sel);
 const SCREENS = ["title", "modes", "loadout", "day", "results"];
@@ -22,7 +23,14 @@ function show(id) {
 // ---------- Title ----------
 $("#version").textContent = `v${VERSION}`;
 $("#version-badge").textContent = `v${VERSION}`;
-$("#btn-play").addEventListener("click", () => { renderModes(); show("modes"); });
+$("#btn-play").addEventListener("click", () => { sound.unlock(); sound.calm(); renderModes(); show("modes"); });
+
+// Sound toggle (bottom right). iPad needs a tap before any audio can start, so any first tap unlocks it.
+const soundBtn = $("#btn-sound");
+const paintSound = () => { soundBtn.textContent = sound.enabled ? "Sound on" : "Sound off"; soundBtn.classList.toggle("off", !sound.enabled); };
+paintSound();
+soundBtn.addEventListener("click", () => { sound.unlock(); sound.toggle(); sound.calm(); paintSound(); });
+document.addEventListener("pointerdown", () => { sound.unlock(); }, { once: true });
 
 // ---------- Mode select ----------
 function renderModes() {
@@ -112,7 +120,7 @@ function spotFor() {
 }
 
 function newSpot(first = false) {
-  if (!first) clock.spend(mode.travelMinutes);
+  if (!first) { clock.spend(mode.travelMinutes); sound.motor(); }
   spot = spotFor();
   hand = box.draw();
   boosts = freshBoosts();
@@ -124,6 +132,7 @@ function newSpot(first = false) {
   hideFight();
   const arrive = first ? `Boats away. First stop: ${SPOT_NAMES[spot]}.` : `Ran ${mode.travelMinutes} minutes to ${SPOT_NAMES[spot]}.`;
   setMsg(offer ? `${arrive} Pick a card for your tackle box, or skip.` : arrive);
+  if (offer) setTimeout(() => sound.offer(), 900);
   render();
 }
 
@@ -143,10 +152,12 @@ function buildOffer() {
 function takeOffer(o) {
   const c = CARDS[o.id];
   if (o.type === "card") {
+    sound.card();
     box.addCard(o.id);
     if (!hand.includes(o.id)) hand.push(o.id); // new cards go straight into your hand here
     setMsg(`${c.name} added to your tackle box.`);
   } else {
+    sound.card();
     box.addBait(o.id, o.n);
     setMsg(`Restocked: +${o.n} ${c.name}.`);
   }
@@ -247,6 +258,7 @@ function render() {
 function slotTap(i) {
   const f = livewell.fish[i];
   if (culling) {
+    sound.cull();
     const culled = livewell.cullAt(i, pending);
     caughtHere++;
     setMsg(`Culled the ${shown(culled)} lb ${culled.name}. ${pending.name} goes in the livewell.${culled.weighed ? "" : ` (It actually weighed ${culled.weightLb} lb.)`}`);
@@ -255,17 +267,20 @@ function slotTap(i) {
     hideFight();
     return render();
   }
+  sound.weigh();
   clock.spend(WEIGH_MINUTES);
   f.weighed = true;
   setMsg(`On the scale: ${f.name}, ${f.weightLb} lb. You guessed ${f.estLb}.`);
   render();
 }
 
+const later = (fn) => setTimeout(fn, 1200);
 const shown = (f) => (f.weighed ? f.weightLb : `~${f.estLb}`);
 
 function play(id) {
   const c = CARDS[id];
   if (c.kind === "boost") {
+    sound.card();
     clock.spend(c.minutes);
     applyBoost(boosts, c.boost);
     boosts.used = [...(boosts.used || []), id];
@@ -273,6 +288,7 @@ function play(id) {
     return render();
   }
 
+  sound.cast();
   const tags = conditionTags(cond, clock.period);
   const r = playCard({ card: c, mode, spot, tags, boosts, caughtHere });
   clock.spend(r.minutes);
@@ -291,19 +307,27 @@ function play(id) {
   }
 
   if (!hookset(c, boosts)) {
+    sound.miss();
     setMsg(mode.tempo === "slow" ? "The rod loaded up, then went slack. Missed it." : "Blowup! Swung and missed.");
     return render();
   }
 
   const fish = rollFish(mode, c, boosts);
   busy = true;
+  sound.bite();
+  sound.fight();
   setMsg(mode.tempo === "slow" ? `Rod tip loads up after ${r.minutes} minutes. Fish on!` : `Fish on after ${r.minutes} minutes!`);
   render();
   showFight();
   fight = startFight($("#fight-canvas"), {
     fish,
     fight: fish.fight,
+    onTick: (s, dt) => sound.fightTick(s, dt),
     onEnd: (result) => {
+      sound.calm();
+      if (result === "landed") sound.landed();
+      else if (result === "snapped") sound.snap();
+      else sound.spooled();
       clock.spend(mode.tempo === "slow" ? 8 : 2);
       busy = false;
       if (result === "landed") {
@@ -321,6 +345,7 @@ function play(id) {
 
 function decide(keep) {
   if (keep && !livewell.full) {
+    sound.keep();
     livewell.place(pending);
     caughtHere++;
     setMsg(`Into the livewell: ${shown(pending)} lb.`);
@@ -330,6 +355,7 @@ function decide(keep) {
     setMsg(`Livewell's full. Tap the fish you want to cull for this ${shown(pending)} lb ${pending.name}, or release it.`);
     return render();
   } else {
+    sound.release();
     setMsg(culling ? `Released the ${shown(pending)} lb ${pending.name}. The livewell stays the same.` : "Released.");
   }
   pending = null;
@@ -340,6 +366,7 @@ function decide(keep) {
 }
 
 function weighPending() {
+  sound.weigh();
   clock.spend(WEIGH_MINUTES);
   pending.weighed = true;
   setMsg(`On the scale: ${pending.weightLb} lb. You guessed ${pending.estLb}. Keep it or release it?`);
@@ -367,7 +394,7 @@ $("#btn-catch-bait").addEventListener("click", () => {
   render();
 });
 $("#btn-weigh").addEventListener("click", weighIn);
-$("#btn-quit-day").addEventListener("click", () => { hideFight(); renderModes(); show("modes"); });
+$("#btn-quit-day").addEventListener("click", () => { hideFight(); sound.calm(); renderModes(); show("modes"); });
 
 // ---------- Weigh-in ----------
 function weighIn() {
@@ -382,6 +409,7 @@ function weighIn() {
   const isBest = final > (save.best[mode.id] || 0);
   if (isBest) { save.best[mode.id] = final; writeSave(save); }
 
+  later(made ? () => sound.madeIt() : () => sound.missedQuota());
   $("#results-title").textContent = late.disqualified ? "Disqualified" : made ? "Made the cut" : "Short of the quota";
   const lines = [
     `Checked in at ${Clock.format(clock.now)}.`,

@@ -7,7 +7,7 @@
 //   Tension at 100 = the line snaps. Distance at max = the fish spools you.
 //   Distance at 0 = landed. Fish tire faster while you keep pressure on.
 
-export function startFight(canvas, { fish, fight, onEnd }) {
+export function startFight(canvas, { fish, fight, onEnd, onTick }) {
   const ctx = canvas.getContext("2d");
   const state = {
     tension: 20,
@@ -59,6 +59,7 @@ export function startFight(canvas, { fish, fight, onEnd }) {
     }
 
     s.tension = Math.max(0, s.tension);
+    onTick?.(s, dt);
     s.stamina = Math.min(1, Math.max(0, s.stamina));
 
     if (s.tension >= 100) return finish("snapped");

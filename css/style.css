@@ -171,3 +171,20 @@ button.slot.filled:not(:disabled) { cursor: pointer; }
 .slot.cullable { border-color: var(--warn); color: var(--warn); background: rgba(251, 191, 36, 0.1); animation: pulse 1.2s ease-in-out infinite; cursor: pointer; }
 @keyframes pulse { 50% { background: rgba(251, 191, 36, 0.22); } }
 .results-fish em { color: var(--muted); font-style: normal; font-size: 14px; }
+
+/* Sound toggle, bottom right */
+.sound-toggle {
+  position: fixed;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 50;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(4, 26, 33, 0.9);
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+.sound-toggle.off { color: var(--muted); }
+.sticky-row { padding-right: 130px; padding-left: 90px; }

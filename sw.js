@@ -21,6 +21,7 @@ const FILES = [
   "js/engine/deck.js",
   "js/engine/conditions.js",
   "js/engine/fishing.js",
+  "js/engine/audio.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/apple-touch-icon.png",
