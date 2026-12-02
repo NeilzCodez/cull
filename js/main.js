@@ -5,7 +5,7 @@ import { Clock } from "./engine/clock.js";
 import { Livewell } from "./engine/livewell.js";
 import { TackleBox } from "./engine/deck.js";
 import { rollConditions, conditionTags, describeConditions } from "./engine/conditions.js";
-import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost } from "./engine/fishing.js";
+import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost, baitUsed, catchBait, CATCH_BAIT_MINUTES } from "./engine/fishing.js";
 import { startFight } from "./engine/fight.js";
 import { loadSave, writeSave } from "./engine/save.js";
 
@@ -173,6 +173,15 @@ function render() {
     handEl.appendChild(el);
   }
 
+  const catchBtn = $("#btn-catch-bait");
+  catchBtn.hidden = !mode.canCatchBait;
+  catchBtn.disabled = !!(busy || pending);
+  catchBtn.textContent = `Catch bait (${CATCH_BAIT_MINUTES} min)`;
+  const anyBait = box.box.some((id) => CARDS[id].kind !== "bait" || box.usesLeft(id) > 0);
+  const outMsg = mode.canCatchBait ? "Out of bait. Catch more with the cast net." : "Out of bait.";
+  const msgEl = $("#day-msg");
+  if (!anyBait && !busy && !pending && !msgEl.textContent.includes(outMsg)) msgEl.textContent += ` ${outMsg}`;
+
   $("#btn-move").disabled = !!(busy || pending);
   $("#btn-weigh").disabled = !!(busy || pending);
 }
@@ -190,14 +199,16 @@ function play(id) {
   const tags = conditionTags(cond, clock.period);
   const r = playCard({ card: c, mode, spot, tags, boosts, caughtHere });
   clock.spend(r.minutes);
-  if (c.kind === "bait") box.spend(id);
+  const used = baitUsed(c, r, mode.castsPerPlay);
+  if (used) box.spend(id);
+  const baitNote = used && !r.bite ? ` Your ${c.name.toLowerCase()} washed off.` : "";
 
   if (!r.bite) {
     if (c.kind === "lure" && Math.random() < c.snag) {
       box.lose(id);
       setMsg(`${r.minutes} minutes and nothing, then the ${c.name} snagged and broke off. It's gone.`);
     } else {
-      setMsg(mode.tempo === "slow" ? `Waited ${r.minutes} minutes. Not a tap.` : `${r.minutes} minutes of casting. Nothing.`);
+      setMsg((mode.tempo === "slow" ? `Waited ${r.minutes} minutes. Not a tap.` : `${r.minutes} minutes of casting. Nothing.`) + baitNote);
     }
     return render();
   }
@@ -249,6 +260,17 @@ function setMsg(t) { $("#day-msg").textContent = t; }
 $("#btn-keep").addEventListener("click", () => decide(true));
 $("#btn-release").addEventListener("click", () => decide(false));
 $("#btn-move").addEventListener("click", () => newSpot());
+$("#btn-catch-bait").addEventListener("click", () => {
+  clock.spend(CATCH_BAIT_MINUTES);
+  const res = catchBait(spot);
+  for (const [id, n] of res.gains) {
+    box.addBait(id, n);
+    if (!hand.includes(id)) hand.push(id); // fresh bait goes straight into your hand here
+  }
+  const got = res.gains.map(([id, n]) => `+${n} ${CARDS[id].name}`).join(", ");
+  setMsg(got ? `${res.text} ${got}.` : res.text);
+  render();
+});
 $("#btn-weigh").addEventListener("click", weighIn);
 $("#btn-quit-day").addEventListener("click", () => { hideFight(); renderModes(); show("modes"); });
 

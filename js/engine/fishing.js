@@ -62,3 +62,29 @@ export function applyBoost(boosts, b) {
   if (b.size) boosts.size *= b.size;
   if (b.hookup) boosts.hookup += b.hookup;
 }
+
+// Bait is used up when a fish takes it. If nothing bit, it may still have washed off.
+export function baitUsed(card, result, casts) {
+  if (card.kind !== "bait") return false;
+  if (result.bite) return true;
+  return Math.random() < 1 - Math.pow(1 - (card.washOff || 0), casts);
+}
+
+// Catch your own bait (catfish mode). Cast net for shad in shallow or open water,
+// a sabiki rig for skipjack over the deep holes.
+export const CATCH_BAIT_MINUTES = 25;
+export function catchBait(spot) {
+  const r = Math.random();
+  if (spot === "deepHoles") {
+    if (r < 0.55) return { text: "The sabiki rig loaded up with skipjack.", gains: [["cutSkipjack", 3]] };
+    if (r < 0.85) return { text: "No skipjack, but you jigged up some shad.", gains: [["cutShad", 2]] };
+    return { text: "Nothing on the sabiki. The bait fish moved off.", gains: [] };
+  }
+  if (r < 0.7) {
+    const gains = [["cutShad", 4]];
+    if (Math.random() < 0.35) gains.push(["shinersCat", 2]);
+    return { text: "Good throw. The cast net came up full of bait.", gains };
+  }
+  if (r < 0.9) return { text: "Thin pickings. The cast net caught a few shad.", gains: [["cutShad", 2]] };
+  return { text: "Empty net. The bait wasn't here.", gains: [] };
+}

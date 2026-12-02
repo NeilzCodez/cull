@@ -1,6 +1,7 @@
 // The tackle box. Every card costs clock minutes (per cast for lures, per wait for baits).
 //
-// kind:    "lure" (reusable, can snag and be lost), "bait" (has limited uses per day),
+// kind:    "lure" (reusable, can snag and be lost), "bait" (limited supply: a bait is used up
+//          when a fish takes it, or when it washes off the hook, see washOff),
 //          "boost" (played once at a spot, helps every cast there until you move).
 // spots:   where the card works best. Elsewhere it still works, just worse.
 // good/bad: condition tags that help or hurt it (see engine/conditions.js).
@@ -23,18 +24,18 @@ export const CARDS = {
   swimbait:    { name: "Swimbait", kind: "lure", minutes: 4, bite: 0.5, size: 1.7, hookup: 0.8, snag: 0.03, spots: ["openWater"], good: [], bad: ["front"], where: "Open water, points", text: "Few bites. Best shot at a giant." },
   dropShot:    { name: "Drop Shot", kind: "lure", minutes: 3, bite: 1.1, size: 0.85, hookup: 0.95, snag: 0.03, spots: ["deepHoles", "openWater"], good: ["clear"], bad: [], tension: 1.15, targets: { smallmouth: 2 }, where: "Deep, clear water", text: "High hookups, light line snaps easier." },
   ned:         { name: "Ned Rig", kind: "lure", minutes: 2, bite: 1.0, size: 0.7, hookup: 0.95, snag: 0.03, spots: ALL, good: ["front", "cold"], bad: [], where: "Tough bite, cold front", text: "Bites when nothing else works. Small fish." },
-  shinersBass: { name: "Live Shiners", kind: "bait", live: true, uses: 3, minutes: 5, bite: 1.2, size: 1.5, hookup: 0.85, spots: ALL, good: [], bad: [], where: "Anywhere, trophy bass", text: "Bigger fish, limited supply." },
+  shinersBass: { name: "Live Shiners", kind: "bait", live: true, uses: 6, washOff: 0.15, minutes: 5, bite: 1.2, size: 1.5, hookup: 0.85, spots: ALL, good: [], bad: [], where: "Anywhere, trophy bass", text: "Bigger fish, limited supply." },
 
   // ---------- Catfish pool (baits and rigs) ----------
-  livers:      { name: "Chicken Livers", kind: "bait", uses: 3, minutes: 10, bite: 1.3, size: 0.7, hookup: 0.75, spots: ["deepHoles", "openWater"], good: [], bad: [], targets: { channelCat: 5 }, where: "Channel cats", text: "Lots of bites, falls off the hook fast." },
-  hotdogs:     { name: "Hot Dogs", kind: "bait", uses: 6, minutes: 8, bite: 1.0, size: 0.75, hookup: 0.85, spots: ALL, good: [], bad: [], targets: { channelCat: 5 }, where: "Channel cats", text: "Cheap and durable." },
-  crawlers:    { name: "Nightcrawlers", kind: "bait", uses: 5, minutes: 6, bite: 1.2, size: 0.55, hookup: 0.85, spots: ALL, good: [], bad: [], targets: { channelCat: 3 }, where: "Anywhere", text: "Frequent bites, small fish." },
-  shrimp:      { name: "Shrimp", kind: "bait", uses: 5, minutes: 8, bite: 1.05, size: 0.75, hookup: 0.9, spots: ALL, good: [], bad: [], targets: { channelCat: 4 }, where: "Channel cats", text: "Steady bites, stays on the hook." },
-  stink:       { name: "Stink Bait", kind: "bait", uses: 6, minutes: 8, bite: 1.2, size: 0.7, hookup: 0.8, spots: ["deepHoles", "openWater"], good: ["warm"], bad: ["cold"], targets: { channelCat: 5 }, where: "Channel cats, warm water", text: "Numbers in summer, weak when cold." },
-  cutShad:     { name: "Cut Shad", kind: "bait", uses: 4, minutes: 12, bite: 1.0, size: 1.1, hookup: 0.85, spots: ["deepHoles", "openWater"], good: [], bad: [], targets: { blueCat: 2, channelCat: 2 }, where: "Blues and channels", text: "All-around cut bait, good size." },
-  cutSkipjack: { name: "Cut Skipjack", kind: "bait", uses: 4, minutes: 15, bite: 0.9, size: 1.45, hookup: 0.85, spots: ["deepHoles"], good: [], bad: [], targets: { blueCat: 5 }, where: "Blue cats, channels", text: "Oily scent trail. Best trophy blue bait." },
-  shinersCat:  { name: "Live Shiners", kind: "bait", live: true, uses: 3, minutes: 15, bite: 0.7, size: 1.35, hookup: 0.85, spots: ALL, good: [], bad: [], targets: { flathead: 3, blueCat: 2 }, where: "Flatheads and blues", text: "Live bait trophy chance." },
-  bluegill:    { name: "Live Bluegill", kind: "bait", live: true, uses: 2, minutes: 20, bite: 0.5, size: 1.7, hookup: 0.85, spots: ["shallowCover", "deepHoles"], good: [], bad: [], targets: { flathead: 6 }, where: "Flatheads in heavy cover", text: "Rare monster flatheads, slowest bite." },
+  livers:      { name: "Chicken Livers", kind: "bait", uses: 6, washOff: 0.35, minutes: 10, bite: 1.3, size: 0.7, hookup: 0.75, spots: ["deepHoles", "openWater"], good: [], bad: [], targets: { channelCat: 5 }, where: "Channel cats", text: "Lots of bites, washes off the hook fast." },
+  hotdogs:     { name: "Hot Dogs", kind: "bait", uses: 8, washOff: 0.05, minutes: 8, bite: 1.0, size: 0.75, hookup: 0.85, spots: ALL, good: [], bad: [], targets: { channelCat: 5 }, where: "Channel cats", text: "Cheap and durable." },
+  crawlers:    { name: "Nightcrawlers", kind: "bait", uses: 8, washOff: 0.2, minutes: 6, bite: 1.2, size: 0.55, hookup: 0.85, spots: ALL, good: [], bad: [], targets: { channelCat: 3 }, where: "Anywhere", text: "Frequent bites, small fish." },
+  shrimp:      { name: "Shrimp", kind: "bait", uses: 6, washOff: 0.1, minutes: 8, bite: 1.05, size: 0.75, hookup: 0.9, spots: ALL, good: [], bad: [], targets: { channelCat: 4 }, where: "Channel cats", text: "Steady bites, stays on the hook." },
+  stink:       { name: "Stink Bait", kind: "bait", uses: 8, washOff: 0.15, minutes: 8, bite: 1.2, size: 0.7, hookup: 0.8, spots: ["deepHoles", "openWater"], good: ["warm"], bad: ["cold"], targets: { channelCat: 5 }, where: "Channel cats, warm water", text: "Numbers in summer, weak when cold." },
+  cutShad:     { name: "Cut Shad", kind: "bait", uses: 6, washOff: 0.15, minutes: 12, bite: 1.0, size: 1.1, hookup: 0.85, spots: ["deepHoles", "openWater"], good: [], bad: [], targets: { blueCat: 2, channelCat: 2 }, where: "Blues and channels", text: "All-around cut bait, good size." },
+  cutSkipjack: { name: "Cut Skipjack", kind: "bait", uses: 5, washOff: 0.15, minutes: 15, bite: 0.9, size: 1.45, hookup: 0.85, spots: ["deepHoles"], good: [], bad: [], targets: { blueCat: 5 }, where: "Blue cats, channels", text: "Oily scent trail. Best trophy blue bait." },
+  shinersCat:  { name: "Live Shiners", kind: "bait", live: true, uses: 6, washOff: 0.2, minutes: 15, bite: 0.7, size: 1.35, hookup: 0.85, spots: ALL, good: [], bad: [], targets: { flathead: 3, blueCat: 2 }, where: "Flatheads and blues", text: "Live bait trophy chance." },
+  bluegill:    { name: "Live Bluegill", kind: "bait", live: true, uses: 4, washOff: 0.15, minutes: 20, bite: 0.5, size: 1.7, hookup: 0.85, spots: ["shallowCover", "deepHoles"], good: [], bad: [], targets: { flathead: 6 }, where: "Flatheads in heavy cover", text: "Rare monster flatheads, slowest bite." },
   chum:        { name: "Chum the Hole", kind: "boost", minutes: 10, boost: { bite: 1.5 }, spots: ["deepHoles"], where: "Any deep hole", text: "Better bite odds here until you move." },
   santee:      { name: "Santee Rig Drift", kind: "boost", minutes: 6, boost: { bite: 1.3, size: 0.85 }, spots: ["openWater"], where: "Flats, channel edges", text: "More bites here, smaller average fish." },
   circleHooks: { name: "Circle Hooks", kind: "boost", minutes: 0, boost: { hookup: 0.1 }, spots: ALL, where: "Any bait", text: "Fewer lost fish on the hookset here." },
