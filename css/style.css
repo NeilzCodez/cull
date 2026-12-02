@@ -200,3 +200,27 @@ button.slot.filled:not(:disabled) { cursor: pointer; }
 .vol-label { font-size: 12px; color: var(--muted); min-width: 32px; text-align: right; }
 .sticky-row { padding-right: 260px; padding-left: 90px; }
 @media (max-width: 600px) { #vol { width: 70px; } .sticky-row { padding-right: 16px; padding-bottom: 60px; } }
+
+/* ---------- v0.4.0: season, field, dock talk, leaderboard ---------- */
+#screen-title .primary + .primary { margin-top: -4px; }
+#btn-continue[hidden] { display: none; }
+.standing-note { margin: 8px 0 0; color: var(--warn); font-size: 15px; }
+.card.static { opacity: 1; cursor: default; }
+.card.static:disabled { opacity: 0.95; }
+
+.dock-talk { border-left: 3px solid var(--warn); padding: 6px 12px; background: rgba(251, 191, 36, 0.06); border-radius: 0 10px 10px 0; }
+.dock-talk[hidden] { display: none; }
+.dock-talk p { margin: 4px 0; font-size: 15px; }
+.dock-talk .label { color: var(--warn); }
+.talk-time { color: var(--muted); font-size: 13px; margin-right: 6px; }
+
+.results-board { width: min(620px, 100%); }
+.board { width: 100%; border-collapse: collapse; font-size: 15px; text-align: left; }
+.board th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.board td { padding: 7px 8px; border-bottom: 1px solid rgba(94, 234, 212, 0.08); }
+.board td:nth-child(n+3), .board th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.board tr.me td { background: rgba(94, 234, 212, 0.12); font-weight: 700; color: var(--accent); }
+.board .cut-row td { color: var(--danger); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; text-align: center; border-bottom: 2px dashed var(--danger); padding: 2px; }
+.style-tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; margin-left: 6px; white-space: nowrap; }
+.style-tag.rival { color: var(--danger); border-color: var(--danger); }
+#screen-results { padding-bottom: 70px; }

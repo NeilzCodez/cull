@@ -9,6 +9,7 @@ import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyB
 import { startFight } from "./engine/fight.js";
 import { loadSave, writeSave } from "./engine/save.js";
 import { sound } from "./engine/audio.js";
+import { STAGES, PLAYER, DOCK_TALK_TIMES, newSeason, simulateField, dockTalk, finishDay, advance, morningRestock, saveSeason, loadSeason, clearSeason, anglerById, styleLabel } from "./engine/season.js";
 
 const $ = (sel) => document.querySelector(sel);
 const SCREENS = ["title", "modes", "loadout", "day", "results"];
@@ -24,6 +25,24 @@ function show(id) {
 $("#version").textContent = `v${VERSION}`;
 $("#version-badge").textContent = `v${VERSION}`;
 $("#btn-play").addEventListener("click", () => { sound.unlock(); sound.calm(); renderModes(); show("modes"); });
+function paintContinue() {
+  const saved = loadSeason();
+  const btn = $("#btn-continue");
+  btn.hidden = !saved;
+  if (saved) {
+    const m = MODES.find((x) => x.id === saved.modeId);
+    btn.textContent = `Continue season: ${m.name}, ${STAGES[saved.stage].name}`;
+  }
+}
+paintContinue();
+$("#btn-continue").addEventListener("click", () => {
+  sound.unlock(); sound.calm();
+  const saved = loadSeason();
+  if (!saved) return paintContinue();
+  season = saved;
+  mode = MODES.find((x) => x.id === season.modeId);
+  openBriefing();
+});
 
 // Sound toggle (bottom right). iPad needs a tap before any audio can start, so any first tap unlocks it.
 const soundBtn = $("#btn-sound");
@@ -49,25 +68,51 @@ function renderModes() {
     b.className = "mode-card";
     b.disabled = !m.available;
     b.innerHTML = `<strong>${m.name}</strong><span>${m.tagline}</span>${m.available ? "" : "<em>Coming soon</em>"}`;
-    if (m.available) b.addEventListener("click", () => openLoadout(m));
+    if (m.available) b.addEventListener("click", () => startSeason(m));
     list.appendChild(b);
   }
 }
 $("#btn-back-title").addEventListener("click", () => show("title"));
 
 // ---------- Loadout: read the conditions, pick 5 cards ----------
-let mode, cond, picked;
+let mode, cond, picked, season;
 
-function openLoadout(m) {
+function startSeason(m) {
   mode = m;
-  cond = rollConditions(m.id);
-  picked = new Set();
-  $("#loadout-mode").textContent = m.name;
+  season = newSeason(m);
+  saveSeason(season);
+  openBriefing();
+}
+
+const stage = () => STAGES[season.stage];
+const dayLabel = () => `${stage().name} · Day ${season.day + 1} of ${stage().days}`;
+
+// Morning briefing: the stage, today's conditions, and your tackle box (or picking it, on day one).
+function openBriefing() {
+  cond = rollConditions(mode.id);
+  picked = new Set(season.box ? season.box.box : []);
+  const st = stage();
+  $("#loadout-mode").textContent = `${mode.name}: ${dayLabel()}`;
   renderChips($("#loadout-conditions"), cond);
-  $("#loadout-quota").textContent = `Today's quota: ${m.quotaLb} lb. Weigh-in at ${Clock.format(WEIGH_IN)}.`;
+  const cutText = st.cut === 1 ? "Win it to take the season." : `Top ${st.cut} make the cut.`;
+  $("#loadout-quota").textContent = `${st.field} anglers. ${cutText}${st.days > 1 ? " Weights add up across days." : ""} Weigh-in at ${Clock.format(WEIGH_IN)}.`;
+  const lines = [];
+  if (season.stage === 0 && season.day === 0) lines.push(`Your rival this season: ${season.rival.name}. They'll follow you up the trail.`);
+  if (season.day > 0 && season.lastStandings) {
+    const r = season.lastStandings;
+    lines.push(`You're ${ordinal(r.place)} of ${r.rows.length} with ${season.totals[PLAYER]} lb. ${st.cut > 1 ? `Cut line is ${r.rows[st.cut - 1].total} lb.` : `Leader has ${r.rows[0].total} lb.`}`);
+  }
+  if (season.box) lines.push("Bait shop: your baits are restocked for the day.");
+  $("#loadout-standings").textContent = lines.join(" ");
+  $("#loadout-standings").hidden = !lines.length;
+  $("#loadout-lead").textContent = season.box
+    ? "Your tackle box carries through the season. At every spot you draw 3."
+    : "Read the lake, then pick 5 cards for your tackle box. It carries through the whole season. At every spot you draw 3.";
   renderLoadout();
   show("loadout");
 }
+
+const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 
 function renderChips(el, c) {
   el.innerHTML = describeConditions(c).map((t) => `<span class="chip${t === "Artificial only" || t === "Cold front" ? " warn" : ""}">${t}</span>`).join("");
@@ -76,6 +121,19 @@ function renderChips(el, c) {
 function renderLoadout() {
   const grid = $("#loadout-grid");
   grid.innerHTML = "";
+  if (season.box) {
+    for (const id of season.box.box) {
+      const c = CARDS[id];
+      const banned = cond.artificialOnly && c.live;
+      const el = cardEl(c, { selected: true, banned, footer: c.uses ? `<span class="card-uses">${Math.max(season.box.uses[id] || 0, c.uses)} on hand</span>` : "" });
+      el.disabled = true;
+      el.classList.add("static");
+      grid.appendChild(el);
+    }
+    $("#loadout-count").textContent = `${season.box.box.length} cards in your box`;
+    $("#btn-start-day").disabled = false;
+    return;
+  }
   for (const id of POOLS[mode.id]) {
     const c = CARDS[id];
     const banned = cond.artificialOnly && c.live;
@@ -105,18 +163,30 @@ function cardEl(c, { selected = false, banned = false, footer = "" } = {}) {
   return b;
 }
 
-$("#btn-back-modes-1").addEventListener("click", () => { renderModes(); show("modes"); });
+$("#btn-back-modes-1").addEventListener("click", () => { paintContinue(); show("title"); });
 $("#btn-start-day").addEventListener("click", startDay);
 
 // ---------- Tournament day ----------
 let clock, livewell, box, spot, hand, boosts, caughtHere, pending, fight, busy, offer, culling;
+let field, talkIdx, talkFeed, talkEst;
 
 function startDay() {
   clock = new Clock({ start: START, weighIn: WEIGH_IN });
   livewell = new Livewell(mode.bagSize);
-  box = new TackleBox([...picked], CARDS);
-  $("#day-mode").textContent = mode.name;
+  if (!season.box) season.box = { box: [...picked], uses: {} };
+  morningRestock(season);
+  box = new TackleBox(season.box.box, CARDS);
+  box.uses = season.box.uses; // shared: the season keeps what you use and add
+  box.box = season.box.box;
+  saveSeason(season);
+  field = simulateField(season, mode, cond);
+  talkIdx = 0;
+  talkFeed = [];
+  talkEst = { leader: null, cut: null };
+  $("#day-mode").textContent = dayLabel();
   renderChips($("#day-conditions"), cond);
+  $("#dock-talk").hidden = true;
+  $("#dock-talk").innerHTML = "";
   show("day");
   newSpot(true);
 }
@@ -189,7 +259,13 @@ function render() {
   const bag = livewell.estimatedBag();
   const exact = livewell.allWeighed;
   $("#hud-bag").textContent = `${exact ? "" : "~"}${bag} lb`;
-  $("#hud-quota").textContent = `Quota ${mode.quotaLb} lb${bag >= mode.quotaLb ? (exact ? " · made it" : " · looks like it") : ""}${exact ? "" : " · ~ = your guess"}`;
+  const multi = season.day > 0;
+  const mine = multi ? ` · total ${Math.round((season.totals[PLAYER] + bag) * 100) / 100}` : "";
+  const est = stage().cut > 1
+    ? (talkEst.cut ? `Cut ~${talkEst.cut}` : "Cut: no word yet")
+    : (talkEst.leader ? `Leader ~${talkEst.leader}` : "Leader: no word yet");
+  $("#hud-quota").textContent = `${est}${mine}${exact ? "" : " · ~ = guess"}`;
+  checkDockTalk();
 
   const slots = $("#livewell");
   slots.innerHTML = "";
@@ -385,6 +461,28 @@ function showFight() { $("#fight-wrap").hidden = false; $("#hand").hidden = true
 function hideFight() { fight?.stop(); $("#fight-wrap").hidden = true; $("#hand").hidden = false; $("#keep-row").hidden = true; }
 function setMsg(t) { $("#day-msg").textContent = t; }
 
+// Rumors from the field arrive as your clock passes each check-in time.
+function checkDockTalk() {
+  let fresh = false;
+  while (talkIdx < DOCK_TALK_TIMES.length && clock.now >= DOCK_TALK_TIMES[talkIdx]) {
+    const from = talkIdx === 0 ? START : DOCK_TALK_TIMES[talkIdx - 1];
+    const to = DOCK_TALK_TIMES[talkIdx];
+    const t = dockTalk(season, field, from, to, mode.bagSize);
+    talkEst.leader = t.leaderEst;
+    if (t.cutEst) talkEst.cut = t.cutEst;
+    for (const m of t.msgs) talkFeed.unshift({ time: Clock.format(to), text: m });
+    talkIdx++;
+    fresh = true;
+  }
+  if (fresh) {
+    sound.card();
+    const el = $("#dock-talk");
+    el.hidden = false;
+    el.innerHTML = `<p class="label">Dock talk</p>` + talkFeed.slice(0, 3).map((m) => `<p><span class="talk-time">${m.time}</span> ${m.text}</p>`).join("");
+    render();
+  }
+}
+
 $("#btn-keep").addEventListener("click", () => decide(true));
 $("#btn-release").addEventListener("click", () => decide(false));
 $("#btn-scale").addEventListener("click", weighPending);
@@ -402,7 +500,7 @@ $("#btn-catch-bait").addEventListener("click", () => {
   render();
 });
 $("#btn-weigh").addEventListener("click", weighIn);
-$("#btn-quit-day").addEventListener("click", () => { hideFight(); sound.calm(); renderModes(); show("modes"); });
+$("#btn-quit-day").addEventListener("click", () => { hideFight(); sound.calm(); paintContinue(); show("title"); });
 
 // ---------- Weigh-in ----------
 function weighIn() {
@@ -410,30 +508,63 @@ function weighIn() {
   const late = clock.lateResult();
   const raw = livewell.bagWeight();
   const final = late.disqualified ? 0 : Math.max(0, Math.round((raw - late.penaltyLb) * 100) / 100);
-  const made = !late.disqualified && final >= mode.quotaLb;
+  const st = stage();
+  const res = finishDay(season, field, mode.bagSize, final);
 
   const save = loadSave();
   save.best = save.best || {};
   const isBest = final > (save.best[mode.id] || 0);
   if (isBest) { save.best[mode.id] = final; writeSave(save); }
 
-  later(made ? () => sound.madeIt() : () => sound.missedQuota());
-  $("#results-title").textContent = late.disqualified ? "Disqualified" : made ? "Made the cut" : "Short of the quota";
-  const lines = [
-    `Checked in at ${Clock.format(clock.now)}.`,
-    `Bag: ${livewell.fish.length} fish, ${raw} lb on the official scale.`,
-  ];
-  if (!livewell.allWeighed) lines.push(`Your eyeball total was ${livewell.estimatedBag()} lb.`);
-  if (late.late) lines.push(late.disqualified ? `${late.late} minutes late. Past the 15 minute cutoff.` : `${late.late} minutes late: minus ${late.penaltyLb} lb.`);
-  lines.push(`Final weight: ${final} lb. Quota: ${mode.quotaLb} lb.`);
-  if (isBest && final > 0) lines.push("New personal best for this mode.");
+  const titles = {
+    nextDay: `Day ${season.day + 1} in the books`,
+    madeCut: "Made the cut!",
+    missedCut: "Missed the cut",
+    champion: "Season champion!",
+  };
+  later(res.outcome === "missedCut" ? () => sound.missedQuota() : () => sound.madeIt());
+  $("#results-title").textContent = late.disqualified ? "Disqualified" : titles[res.outcome];
+  const lines = [`${st.name}, day ${season.day + 1} of ${st.days}. Checked in at ${Clock.format(clock.now)}.`];
+  lines.push(`Your bag: ${livewell.fish.length} fish, ${raw} lb on the official scale${livewell.allWeighed ? "" : ` (your eyeball total was ${livewell.estimatedBag()} lb)`}.`);
+  if (late.late) lines.push(late.disqualified ? `${late.late} minutes late. Past the 15 minute cutoff, so today's bag doesn't count.` : `${late.late} minutes late: minus ${late.penaltyLb} lb.`);
+  lines.push(`You're ${ordinal(res.place)} of ${res.rows.length}.${res.outcome === "nextDay" ? (st.cut > 1 ? ` The cut line is ${res.rows[st.cut - 1].total} lb so far.` : "") : ""}`);
+  if (res.outcome === "madeCut") lines.push(`On to the ${STAGES[season.stage + 1].name}.`);
+  if (res.outcome === "missedCut") lines.push(`The cut was ${res.rows[st.cut - 1].total} lb. Your season ends here.`);
+  if (res.outcome === "champion") lines.push(`You beat the whole trail${res.rows.some((r) => r.id === season.rival.id) ? `, ${season.rival.name} included` : ""}.`);
+  if (isBest && final > 0) lines.push("New personal best bag for this mode.");
   $("#results-body").innerHTML = lines.map((l) => `<p>${l}</p>`).join("");
   $("#results-fish").innerHTML = [...livewell.fish].sort((a, b) => b.weightLb - a.weightLb)
     .map((f) => `<li><span>${f.name}</span><span>${f.weightLb} lb${f.weighed ? "" : ` <em>(guessed ${f.estLb})</em>`}</span></li>`).join("");
+  renderLeaderboard(res, st);
+
+  advance(season);
+  if (season.over) clearSeason(); else saveSeason(season);
+  paintContinue();
+  $("#btn-again").textContent = season.over ? "New season" : res.outcome === "madeCut" ? `Next: ${stage().name}` : `Day ${season.day + 1}`;
   show("results");
 }
 
-$("#btn-again").addEventListener("click", () => openLoadout(mode));
+function renderLeaderboard(res, st) {
+  const multi = st.days > 1;
+  const final = res.outcome !== "nextDay";
+  let html = `<table class="board"><thead><tr><th>#</th><th>Angler</th><th>Today</th>${multi ? "<th>Total</th>" : ""}</tr></thead><tbody>`;
+  res.rows.forEach((r, i) => {
+    const a = r.id === PLAYER ? { name: "You" } : anglerById(r.id, season);
+    const tag = r.id === PLAYER ? "" : `<span class="style-tag${r.id === season.rival.id ? " rival" : ""}">${r.id === season.rival.id ? "Rival" : styleLabel(a)}</span>`;
+    const cls = r.id === PLAYER ? "me" : "";
+    html += `<tr class="${cls}"><td>${i + 1}</td><td>${a.name} ${tag}</td><td>${r.today.toFixed(2)}</td>${multi ? `<td>${r.total.toFixed(2)}</td>` : ""}</tr>`;
+    if (st.cut > 1 && i === st.cut - 1 && i < res.rows.length - 1) {
+      html += `<tr class="cut-row"><td colspan="${multi ? 4 : 3}">${final ? "The cut" : "Projected cut"}</td></tr>`;
+    }
+  });
+  html += "</tbody></table>";
+  $("#results-board").innerHTML = html;
+}
+
+$("#btn-again").addEventListener("click", () => {
+  if (season.over) return startSeason(mode);
+  openBriefing();
+});
 $("#btn-results-modes").addEventListener("click", () => { renderModes(); show("modes"); });
 
 show("title");
