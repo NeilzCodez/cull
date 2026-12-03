@@ -5,7 +5,7 @@ export const catfishMode = {
   name: "Catfishing",
   tagline: "Slow and patient until the rod loads up. Then hang on.",
   tempo: "slow",
-  bagSize: 5, // to tune: real catfish formats vary, revisit during playtests
+  bagSize: 3, // real catfish tournaments weigh 2 or 3 fish
   species: ["channelCat", "blueCat", "flathead"],
   castsPerPlay: 2, // one card play = a couple of long waits
   travelMinutes: 20,

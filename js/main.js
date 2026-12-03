@@ -107,7 +107,7 @@ function openBriefing() {
   renderChips($("#loadout-conditions"), cond);
   const cutText = st.cut === 1 ? "Win it to take the season." : `Top ${st.cut} make the cut.`;
   $("#loadout-rule").textContent = rule() ? `Tournament rules: ${rule().name}.` : "";
-  $("#loadout-quota").textContent = `${st.field} anglers. ${cutText}${st.days > 1 ? " Weights add up across days." : ""} Weigh-in at ${Clock.format(WEIGH_IN)}.`;
+  $("#loadout-quota").textContent = `${mode.bagSize}-fish bag. ${st.field} anglers. ${cutText}${st.days > 1 ? " Weights add up across days." : ""} Weigh-in at ${Clock.format(WEIGH_IN)}.`;
   const lines = [];
   if (season.stage === 0 && season.day === 0) lines.push(`Your rival this season: ${season.rival.name}. They'll follow you up the trail.`);
   if (season.day > 0 && season.lastStandings) {
@@ -480,11 +480,12 @@ function beginFight(fish) {
 function lengthHint(f) {
   const r = rule();
   if (!r) return "";
-  const near = (line) => Math.abs(f.estLen - line) <= 1;
-  if (r.min && near(r.min)) return ` Close to the ${r.min} inch minimum.`;
-  if (r.slot && f.estLen >= r.slot[0] - 1 && f.estLen <= r.slot[1] + 1) return ` Could be in the ${r.slot[0]} to ${r.slot[1]} inch slot.`;
+  const now = sizeProblem(r, f, f.estLen);
+  if (now) return ` By eye it looks ${now}.`;
+  const close = sizeProblem(r, f, f.estLen - 1) || sizeProblem(r, f, f.estLen + 1);
+  if (close) return ` It could be ${close}. Measure it to be sure.`;
   const o = overLimit(r, f, f.estLen + 1);
-  if (o) return ` Might be over ${o.len} inches.`;
+  if (o) return ` It might be over ${o.len} inches.`;
   return "";
 }
 
@@ -768,7 +769,7 @@ const TIPS = {
   hand: ["Fishing a spot", "You draw 3 cards at each spot. Tap a card to fish it. Every card costs clock time, and weigh-in is at 3:00. The Read on each card (Strong, Fair, Poor) tells you how well it fits this spot right now."],
   catch: ["Bait runs out", "Catfish bait gets used up when a fish takes it or it washes off. Use Catch bait to throw a cast net, or a sabiki rig over deep holes."],
   bite: ["Fish on!", "Press and hold on the water to reel. Watch the tension meter on the left. If it hits the red, the line snaps. Let go to ease off, but the fish takes line back while you do."],
-  landed: ["Keep, weigh or release", "Weights are your guess (the ~ number) until you weigh the fish. Weighing costs a minute. Your livewell holds 5."],
+  landed: ["Keep, weigh or release", "Weights are your guess (the ~ number) until you weigh the fish. Weighing costs a minute. Your livewell holds 5 bass, or 3 catfish, like real catfish tournaments."],
   cull: ["Culling", "The livewell is full, so something has to go. Tap the fish you want to cull, or release the new one. Guesses can be off, so weigh the close calls."],
   offer: ["New tackle", "Every time you move, you can add a new card or restock a bait. Skipping keeps your box lean, so your best cards come up more often."],
   talk: ["Dock talk", "Rumors from the field: who's catching, who's leading, and roughly where the cut line is. If you're short late in the day, it might be time to swing for a big one."],

@@ -6,11 +6,10 @@ export function ruleById(id) {
   return null;
 }
 
-// Each rule part applies to some species. A rule can carry one extra part (for example, channel cats).
+// A rule is one or more parts, each covering some species (for example, blues and flatheads counted separately).
 function parts(rule) {
-  const out = [{ min: rule.min, slot: rule.slot, oneOver: rule.oneOver, species: rule.species }];
-  if (rule.extra) out.push(rule.extra);
-  return out;
+  if (rule.parts) return rule.parts;
+  return [{ min: rule.min, slot: rule.slot, oneOver: rule.oneOver, species: rule.species }];
 }
 const covers = (part, sp) => !part.species || part.species.includes(sp);
 
