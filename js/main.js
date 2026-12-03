@@ -684,6 +684,7 @@ $("#btn-replay-tips").addEventListener("click", () => {
   tipState = { seen: [], off: false };
   saveTips();
   $("#btn-replay-tips").textContent = "Tips are back on";
+  $("#replay-note").textContent = "Done. You'll see the tips again as you play.";
 });
 
 show("title");
