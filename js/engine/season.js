@@ -5,8 +5,8 @@ import { shuffle } from "./deck.js";
 import { simulateDay, bagAt } from "./fieldsim.js";
 
 export const STAGES = [
-  { id: "local", name: "Local Jackpot", days: 1, field: 20, cut: 10, landBonus: 0 },
-  { id: "club", name: "Club Tournament", days: 2, field: 16, cut: 8, landBonus: 0.01 },
+  { id: "local", name: "Local Jackpot", days: 1, field: 20, cut: 10, landBonus: -0.06 },
+  { id: "club", name: "Club Tournament", days: 2, field: 16, cut: 8, landBonus: -0.02 },
   { id: "regional", name: "Regional", days: 2, field: 12, cut: 5, landBonus: 0.02 },
   { id: "champ", name: "Championship", days: 3, field: 8, cut: 1, landBonus: 0.03 },
 ];
@@ -53,6 +53,10 @@ export function newSeason(mode) {
     roster: [],
     totals: {},
     box: null, // { box: [...], uses: {...} } once the player picks cards
+    cash: 0,
+    upgrades: [],
+    removals: 0,
+    stock: null, // tackle shop inventory for the current dock visit
     over: false,
     champion: false,
     lastStandings: null,
@@ -126,8 +130,23 @@ export function dockTalk(s, field, from, to, bagSize) {
   return { msgs, leaderEst, cutEst };
 }
 
+// Prize money. Everything pays more further up the trail.
+export const STAGE_PURSE = [1, 1.5, 2, 3];
+const DAY_PAY = [300, 200, 150, 100, 100]; // 1st to 5th by today's bag
+const TOP_HALF_PAY = 50;
+const SHOW_UP_PAY = 20;
+export const BIG_FISH_PAY = 100;
+export const CUT_PAY = 150;
+export const CHAMP_PAY = 1000;
+
+function dayPay(rank, fieldSize) {
+  if (rank <= DAY_PAY.length) return DAY_PAY[rank - 1];
+  if (rank <= Math.ceil(fieldSize / 2)) return TOP_HALF_PAY;
+  return SHOW_UP_PAY;
+}
+
 // End of a day: add today's bags to the totals and work out what happens next.
-export function finishDay(s, field, bagSize, playerFinal) {
+export function finishDay(s, field, bagSize, playerFinal, playerBiggest = 0) {
   const st = STAGES[s.stage];
   const today = { [PLAYER]: playerFinal };
   for (const id of s.roster) today[id] = bagAt(field[id], WEIGH_IN, bagSize);
@@ -144,11 +163,27 @@ export function finishDay(s, field, bagSize, playerFinal) {
     if (place <= st.cut) outcome = s.stage === STAGES.length - 1 ? "champion" : "madeCut";
     else outcome = "missedCut";
   }
-  s.lastStandings = { rows, place, outcome, stage: s.stage, day: s.day };
+  // Payouts
+  const mult = STAGE_PURSE[s.stage];
+  const todayRank = [...rows].sort((a, b) => b.today - a.today || (a.id === PLAYER ? -1 : 1)).findIndex((r) => r.id === PLAYER) + 1;
+  const pay = [];
+  pay.push({ label: `${ordinalOf(todayRank)} best bag today`, amount: Math.round(dayPay(todayRank, rows.length) * mult) });
+  let fieldBig = 0;
+  for (const id of s.roster) for (const c of field[id]) if (c.t <= WEIGH_IN) fieldBig = Math.max(fieldBig, c.weightLb);
+  if (playerBiggest > 0 && playerBiggest >= fieldBig) pay.push({ label: `Big fish of the day (${playerBiggest} lb)`, amount: Math.round(BIG_FISH_PAY * mult) });
+  if (outcome === "madeCut") pay.push({ label: "Made the cut", amount: Math.round(CUT_PAY * mult) });
+  if (outcome === "champion") pay.push({ label: "Season champion", amount: CHAMP_PAY });
+  const earned = pay.reduce((a, p) => a + p.amount, 0);
+  s.cash = (s.cash || 0) + earned;
+
+  s.lastStandings = { rows, place, outcome, stage: s.stage, day: s.day, pay, earned, fieldBig };
   return s.lastStandings;
 }
 
+const ordinalOf = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+
 export function advance(s) {
+  s.stock = null; // fresh tackle shop at the next dock visit
   const out = s.lastStandings.outcome;
   if (out === "nextDay") { s.day += 1; return; }
   if (out === "missedCut") { s.over = true; return; }

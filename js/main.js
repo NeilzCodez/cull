@@ -10,9 +10,10 @@ import { startFight } from "./engine/fight.js";
 import { loadSave, writeSave } from "./engine/save.js";
 import { sound } from "./engine/audio.js";
 import { STAGES, PLAYER, DOCK_TALK_TIMES, newSeason, simulateField, dockTalk, finishDay, advance, morningRestock, saveSeason, loadSeason, clearSeason, anglerById, styleLabel } from "./engine/season.js";
+import { UPGRADES, TRAVEL_WITH_TROLLING, cardPrice, BAIT_RESTOCK, REMOVE_BASE, REMOVE_STEP } from "./data/upgrades.js";
 
 const $ = (sel) => document.querySelector(sel);
-const SCREENS = ["title", "modes", "loadout", "day", "results"];
+const SCREENS = ["title", "modes", "loadout", "day", "results", "dock"];
 const START = 6 * 60, WEIGH_IN = 15 * 60;
 const PICKS = 5;
 
@@ -89,6 +90,10 @@ function startSeason(m) {
 }
 
 const stage = () => STAGES[season.stage];
+const has = (u) => !!season?.upgrades?.includes(u);
+const travelMin = () => (has("trolling") ? TRAVEL_WITH_TROLLING : mode.travelMinutes);
+const weighMin = () => (has("scale") ? 0 : WEIGH_MINUTES);
+const money = (n) => `$${Math.round(n).toLocaleString()}`;
 const dayLabel = () => `${stage().name} · Day ${season.day + 1} of ${stage().days}`;
 
 // Morning briefing: the stage, today's conditions, and your tackle box (or picking it, on day one).
@@ -204,10 +209,11 @@ function spotFor() {
   return "deepHoles";
 }
 
-function newSpot(first = false) {
-  if (!first) { clock.spend(mode.travelMinutes); sound.motor(); }
-  spot = spotFor();
-  hand = box.draw();
+function newSpot(first = false, chosen = null) {
+  if (!first) { clock.spend(travelMin()); sound.motor(); }
+  spot = chosen || spotFor();
+  hand = box.draw(has("bag") ? 4 : 3);
+  $("#sonar").hidden = true;
   boosts = freshBoosts();
   caughtHere = 0;
   pending = null;
@@ -215,9 +221,10 @@ function newSpot(first = false) {
   busy = false;
   offer = first ? null : buildOffer();
   hideFight();
-  const arrive = first ? `Boats away. First stop: ${SPOT_NAMES[spot]}.` : `Ran ${mode.travelMinutes} minutes to ${SPOT_NAMES[spot]}.`;
+  const arrive = first ? `Boats away. First stop: ${SPOT_NAMES[spot]}.` : `Ran ${travelMin()} minutes to ${SPOT_NAMES[spot]}.`;
   setMsg(offer ? `${arrive} Pick a card for your tackle box, or skip.` : arrive);
   if (offer) { setTimeout(() => sound.offer(), 900); showTip("offer"); }
+  window.scrollTo({ top: 0, behavior: "smooth" }); // new spot: back to the top so the offer and hand are in view
   render();
 }
 
@@ -262,7 +269,7 @@ function render() {
   const left = clock.remaining;
   const hudLeft = $("#hud-left");
   hudLeft.textContent = left >= 0 ? `${Math.floor(left / 60)}h ${left % 60}m to weigh-in` : `${-left} min late`;
-  hudLeft.classList.toggle("late", left < mode.travelMinutes);
+  hudLeft.classList.toggle("late", left < travelMin());
   const bag = livewell.estimatedBag();
   const exact = livewell.allWeighed;
   $("#hud-bag").textContent = `${exact ? "" : "~"}${bag} lb`;
@@ -342,7 +349,7 @@ function render() {
   $("#btn-weigh").disabled = !!(busy || pending || offer);
   $("#btn-keep").hidden = culling;
   $("#btn-scale").hidden = !pending || pending.weighed;
-  $("#btn-scale").textContent = `Weigh it (${WEIGH_MINUTES} min)`;
+  $("#btn-scale").textContent = weighMin() ? `Weigh it (${weighMin()} min)` : "Weigh it";
 }
 
 // Tapping a livewell fish: cull it (when choosing what to cull) or put it on the scale.
@@ -359,7 +366,7 @@ function slotTap(i) {
     return render();
   }
   sound.weigh();
-  clock.spend(WEIGH_MINUTES);
+  clock.spend(weighMin());
   f.weighed = true;
   setMsg(`On the scale: ${f.name}, ${f.weightLb} lb. You guessed ${f.estLb}.`);
   render();
@@ -404,6 +411,7 @@ function play(id) {
   }
 
   const fish = rollFish(mode, c, boosts);
+  if (has("drag")) fish.fight.tension *= 0.8;
   busy = true;
   sound.bite();
   sound.fight();
@@ -464,7 +472,7 @@ function decide(keep) {
 
 function weighPending() {
   sound.weigh();
-  clock.spend(WEIGH_MINUTES);
+  clock.spend(weighMin());
   pending.weighed = true;
   setMsg(`On the scale: ${pending.weightLb} lb. You guessed ${pending.estLb}. Keep it or release it?`);
   render();
@@ -501,7 +509,26 @@ $("#btn-keep").addEventListener("click", () => decide(true));
 $("#btn-release").addEventListener("click", () => decide(false));
 $("#btn-scale").addEventListener("click", weighPending);
 $("#btn-skip-offer").addEventListener("click", skipOffer);
-$("#btn-move").addEventListener("click", () => newSpot());
+$("#btn-move").addEventListener("click", () => (has("sonar") ? showSonar() : newSpot()));
+
+// Sonar: see two spots before you run, and pick the one that suits your tackle box.
+function showSonar() {
+  let a = spotFor(), b = spotFor(), tries = 0;
+  while (b === a && tries++ < 10) b = spotFor();
+  const el = $("#sonar");
+  el.innerHTML = `<div class="offer-head"><strong>Sonar</strong><span class="sub">Pick your next spot.</span><button class="ghost small" id="btn-sonar-cancel">Stay</button></div><div class="sonar-choices"></div>`;
+  for (const sp of [...new Set([a, b])]) {
+    const fits = box.box.filter((id) => CARDS[id].spots?.includes(sp)).map((id) => CARDS[id].name);
+    const btn = document.createElement("button");
+    btn.className = "card sonar-card";
+    btn.innerHTML = `<strong>${SPOT_NAMES[sp]}</strong><span class="card-where">${fits.length ? `Suits: ${fits.join(", ")}` : "Nothing in your box suits it"}</span>`;
+    btn.addEventListener("click", () => newSpot(false, sp));
+    el.querySelector(".sonar-choices").appendChild(btn);
+  }
+  el.querySelector("#btn-sonar-cancel").addEventListener("click", () => { el.hidden = true; });
+  el.hidden = false;
+  el.scrollIntoView({ behavior: "smooth", block: "center" }); // on a phone it can be off screen
+}
 $("#btn-catch-bait").addEventListener("click", () => {
   clock.spend(CATCH_BAIT_MINUTES);
   const res = catchBait(spot);
@@ -517,12 +544,13 @@ $("#btn-weigh").addEventListener("click", weighIn);
 
 // ---------- Weigh-in ----------
 function weighIn() {
-  clock.spend(mode.travelMinutes);
+  clock.spend(travelMin());
   const late = clock.lateResult();
   const raw = livewell.bagWeight();
   const final = late.disqualified ? 0 : Math.max(0, Math.round((raw - late.penaltyLb) * 100) / 100);
   const st = stage();
-  const res = finishDay(season, field, mode.bagSize, final);
+  const biggest = late.disqualified ? 0 : Math.max(0, ...livewell.fish.map((f) => f.weightLb));
+  const res = finishDay(season, field, mode.bagSize, final, biggest);
 
   const save = loadSave();
   save.best = save.best || {};
@@ -545,7 +573,8 @@ function weighIn() {
   if (res.outcome === "missedCut") lines.push(`The cut was ${res.rows[st.cut - 1].total} lb. Your season ends here.`);
   if (res.outcome === "champion") lines.push(`You beat the whole trail${res.rows.some((r) => r.id === season.rival.id) ? `, ${season.rival.name} included` : ""}.`);
   if (isBest && final > 0) lines.push("New personal best bag for this mode.");
-  $("#results-body").innerHTML = lines.map((l) => `<p>${l}</p>`).join("");
+  $("#results-body").innerHTML = lines.map((l) => `<p>${l}</p>`).join("")
+    + `<div class="payday"><p class="label">Payday</p>${res.pay.map((p) => `<p><span>${p.label}</span><span>${money(p.amount)}</span></p>`).join("")}<p class="pay-total"><span>Cash on hand</span><span>${money(season.cash)}</span></p></div>`;
   $("#results-fish").innerHTML = [...livewell.fish].sort((a, b) => b.weightLb - a.weightLb)
     .map((f) => `<li><span>${f.name}</span><span>${f.weightLb} lb${f.weighed ? "" : ` <em>(guessed ${f.estLb})</em>`}</span></li>`).join("");
   renderLeaderboard(res, st);
@@ -553,7 +582,7 @@ function weighIn() {
   advance(season);
   if (season.over) clearSeason(); else saveSeason(season);
   paintContinue();
-  $("#btn-again").textContent = season.over ? "New season" : res.outcome === "madeCut" ? `Next: ${stage().name}` : `Day ${season.day + 1}`;
+  $("#btn-again").textContent = season.over ? "New season" : "Head to the dock";
   show("results");
   showTip("board");
 }
@@ -577,8 +606,98 @@ function renderLeaderboard(res, st) {
 
 $("#btn-again").addEventListener("click", () => {
   if (season.over) return startSeason(mode);
-  openBriefing();
+  openDock();
 });
+
+// ---------- The dock: spend winnings between days ----------
+function openDock() {
+  if (!season.stock) {
+    const pool = POOLS[mode.id].filter((id) => !season.box.box.includes(id));
+    season.stock = shuffle(pool).slice(0, 3).map((id) => ({ id, sold: false }));
+    saveSeason(season);
+  }
+  renderDock();
+  show("dock");
+  showTip("dock");
+}
+
+function buy(price, fn) {
+  if (season.cash < price) return;
+  season.cash -= price;
+  fn();
+  sound.card();
+  saveSeason(season);
+  renderDock();
+}
+
+function renderDock() {
+  $("#dock-cash").textContent = money(season.cash);
+  $("#dock-next").textContent = `Next up: ${dayLabel()}.`;
+
+  const up = $("#dock-upgrades");
+  up.innerHTML = "";
+  for (const [id, u] of Object.entries(UPGRADES)) {
+    const owned = has(id);
+    const b = document.createElement("button");
+    b.className = "card shop-card" + (owned ? " selected" : "");
+    b.innerHTML = `<div class="card-top"><span class="card-kind">boat</span><span class="card-time">${owned ? "Owned" : money(u.price)}</span></div><strong>${u.name}</strong><span class="card-text">${u.text}</span>`;
+    b.disabled = owned || season.cash < u.price;
+    b.addEventListener("click", () => buy(u.price, () => season.upgrades.push(id)));
+    up.appendChild(b);
+  }
+
+  const shop = $("#dock-cards");
+  shop.innerHTML = "";
+  for (const item of season.stock) {
+    const c = CARDS[item.id];
+    const price = cardPrice(c);
+    const el = cardEl(c, { selected: item.sold, footer: `<span class="card-read ${item.sold ? "good" : "fair"}">${item.sold ? "Added to your box" : money(price)}</span>` });
+    el.disabled = item.sold || season.cash < price;
+    el.addEventListener("click", () => buy(price, () => {
+      item.sold = true;
+      if (!season.box.box.includes(item.id)) season.box.box.push(item.id);
+      if (c.uses) season.box.uses[item.id] = (season.box.uses[item.id] || 0) + c.uses;
+    }));
+    shop.appendChild(el);
+  }
+  if (!season.stock.length) shop.innerHTML = `<p class="sub">You own every card in the pool.</p>`;
+
+  const bait = $("#dock-bait");
+  bait.innerHTML = "";
+  const baits = season.box.box.filter((id) => CARDS[id].kind === "bait");
+  for (const id of baits) {
+    const c = CARDS[id];
+    const onHand = Math.max(season.box.uses[id] || 0, c.uses);
+    const b = document.createElement("button");
+    b.className = "ghost shop-row";
+    b.innerHTML = `<span>+${BAIT_RESTOCK.n} ${c.name} <em>(${onHand} for tomorrow)</em></span><span>${money(BAIT_RESTOCK.price)}</span>`;
+    b.disabled = season.cash < BAIT_RESTOCK.price;
+    b.addEventListener("click", () => buy(BAIT_RESTOCK.price, () => { season.box.uses[id] = onHand + BAIT_RESTOCK.n; }));
+    bait.appendChild(b);
+  }
+  $("#dock-bait-wrap").hidden = !baits.length;
+
+  const rm = $("#dock-remove");
+  rm.innerHTML = "";
+  const price = REMOVE_BASE + REMOVE_STEP * (season.removals || 0);
+  const minBox = has("bag") ? 4 : 3;
+  for (const id of season.box.box) {
+    const b = document.createElement("button");
+    b.className = "ghost shop-row";
+    b.innerHTML = `<span>Remove ${CARDS[id].name}</span><span>${money(price)}</span>`;
+    b.disabled = season.cash < price || season.box.box.length <= minBox;
+    b.addEventListener("click", () => buy(price, () => {
+      season.box.box.splice(season.box.box.indexOf(id), 1);
+      delete season.box.uses[id];
+      season.removals = (season.removals || 0) + 1;
+    }));
+    rm.appendChild(b);
+  }
+  $("#dock-remove-note").textContent = season.box.box.length <= minBox
+    ? `Your box needs at least ${minBox} cards.`
+    : `A leaner box draws your best cards more often. Each removal costs ${money(REMOVE_STEP)} more than the last.`;
+}
+$("#btn-dock-done").addEventListener("click", () => openBriefing());
 $("#btn-results-modes").addEventListener("click", () => { renderModes(); show("modes"); });
 
 // ---------- Tutorial tips ----------
@@ -592,6 +711,7 @@ const TIPS = {
   cull: ["Culling", "The livewell is full, so something has to go. Tap the fish you want to cull, or release the new one. Guesses can be off, so weigh the close calls."],
   offer: ["New tackle", "Every time you move, you can add a new card or restock a bait. Skipping keeps your box lean, so your best cards come up more often."],
   talk: ["Dock talk", "Rumors from the field: who's catching, who's leading, and roughly where the cut line is. If you're short late in the day, it might be time to swing for a big one."],
+  dock: ["The dock", "Spend your winnings between days. Boat upgrades last the whole season. The tackle shop has new cards, the bait shop sells extra supply, and paying to remove weak cards keeps your box lean."],
   board: ["The leaderboard", "Finish above the dashed line to make the cut and move up the trail. Miss it and your season ends. Win the Championship to win the season."],
 };
 const TIP_KEY = "cull.tips";

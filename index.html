@@ -75,6 +75,7 @@
         <div class="offer-head"><strong>New tackle</strong><span class="sub">Pick one for your tackle box, or skip to keep it lean.</span><button id="btn-skip-offer" class="ghost small">Skip</button></div>
         <div id="offer-cards" class="hand"></div>
       </div>
+      <div id="sonar" class="offer" hidden></div>
       <div id="hand" class="hand"></div>
       <div id="fight-wrap" hidden><canvas id="fight-canvas" class="fight"></canvas></div>
       <p id="day-msg" class="msg"></p>
@@ -88,6 +89,28 @@
         <button id="btn-catch-bait" class="ghost" hidden>Catch bait</button>
         <button id="btn-move" class="ghost">Move spots</button>
         <button id="btn-weigh" class="ghost">Head to weigh-in</button>
+      </div>
+    </section>
+
+    <section id="screen-dock" class="screen" hidden>
+      <header class="bar">
+        <h2>The Dock</h2>
+        <span id="dock-cash" class="cash"></span>
+      </header>
+      <p id="dock-next" class="sub"></p>
+      <h3 class="shop-head">Boat upgrades <span class="sub">Last the whole season</span></h3>
+      <div id="dock-upgrades" class="card-grid tight"></div>
+      <h3 class="shop-head">Tackle shop <span class="sub">New cards for your box</span></h3>
+      <div id="dock-cards" class="card-grid tight"></div>
+      <div id="dock-bait-wrap">
+        <h3 class="shop-head">Bait shop <span class="sub">Extra supply carries over</span></h3>
+        <div id="dock-bait" class="shop-list"></div>
+      </div>
+      <h3 class="shop-head">Clean out your tackle box</h3>
+      <p id="dock-remove-note" class="sub"></p>
+      <div id="dock-remove" class="shop-list"></div>
+      <div class="sticky-row">
+        <button id="btn-dock-done" class="primary">Done: on to the briefing</button>
       </div>
     </section>
 

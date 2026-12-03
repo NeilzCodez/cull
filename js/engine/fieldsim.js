@@ -43,7 +43,8 @@ function spotFor(mode) {
 }
 
 // Returns every fish they boated with the clock time it was caught.
-export function simulateDay(angler, mode, cond, { landBonus = 0, box: boxIds } = {}) {
+// Options let the season sim model a player with boat upgrades: travel, handSize, sonar.
+export function simulateDay(angler, mode, cond, { landBonus = 0, box: boxIds, travel, handSize = 3, sonar = false } = {}) {
   const st = styleOf(angler);
   const land = Math.min(0.97, st.land + landBonus);
   const box = new TackleBox(boxIds || pickBox(angler, mode, cond), CARDS);
@@ -51,9 +52,10 @@ export function simulateDay(angler, mode, cond, { landBonus = 0, box: boxIds } =
   const catches = [];
   let first = true;
 
-  while (clock.remaining > mode.travelMinutes + 40) {
+  const travelMin = travel ?? mode.travelMinutes;
+  while (clock.remaining > travelMin + 40) {
     if (!first) {
-      clock.spend(mode.travelMinutes);
+      clock.spend(travelMin);
       // They get card offers too, picked by style.
       const offers = POOLS[mode.id].filter((id) => !box.box.includes(id) && !(cond.artificialOnly && CARDS[id].live));
       if (offers.length && Math.random() < 0.7) {
@@ -64,8 +66,13 @@ export function simulateDay(angler, mode, cond, { landBonus = 0, box: boxIds } =
     }
     first = false;
     clock.spend(st.waste || 0);
-    const spot = spotFor(mode);
-    const hand = box.draw();
+    let spot = spotFor(mode);
+    const hand = box.draw(handSize);
+    if (sonar) { // pick the better of 2 spots for this hand
+      const alt = spotFor(mode);
+      const fit = (sp) => Math.max(...hand.map((id) => (CARDS[id].spots?.includes(sp) ? CARDS[id].bite : 0)));
+      if (fit(alt) > fit(spot)) spot = alt;
+    }
     const boosts = freshBoosts();
     let caughtHere = 0, misses = 0;
     for (const id of hand) {
@@ -73,14 +80,14 @@ export function simulateDay(angler, mode, cond, { landBonus = 0, box: boxIds } =
       if (c.kind === "boost" && c.spots.includes(spot)) { clock.spend(c.minutes); applyBoost(boosts, c.boost); }
     }
 
-    while (misses < 2 && clock.remaining > mode.travelMinutes + 30) {
+    while (misses < 2 && clock.remaining > travelMin + 30) {
       const tags = conditionTags(cond, clock.period);
       const opts = hand.filter((id) => {
         const c = CARDS[id];
         return c.kind !== "boost" && box.box.includes(id) && box.usesLeft(id) > 0 && !(cond.artificialOnly && c.live);
       });
       if (!opts.length) {
-        if (mode.canCatchBait && clock.remaining > CATCH_BAIT_MINUTES + mode.travelMinutes + 30) {
+        if (mode.canCatchBait && clock.remaining > CATCH_BAIT_MINUTES + travelMin + 30) {
           clock.spend(CATCH_BAIT_MINUTES);
           for (const [id, n] of catchBait(spot).gains) { box.addBait(id, n); if (!hand.includes(id)) hand.push(id); }
           continue;

@@ -273,3 +273,36 @@ button.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.5); }
 .howto li { margin: 4px 0; line-height: 1.4; }
 .howto li strong { color: var(--text); }
 #replay-note { margin: 6px 0 0; font-size: 13px; }
+
+/* ---------- v0.5.0: payday, the dock, sonar ---------- */
+.payday { margin: 12px auto 0; width: min(420px, 100%); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; text-align: left; }
+.payday p { display: flex; justify-content: space-between; margin: 4px 0; font-size: 15px; }
+.payday .label { display: block; color: var(--warn); }
+.payday .pay-total { border-top: 1px solid var(--line); padding-top: 6px; font-weight: 700; color: var(--accent); }
+.cash { margin-left: auto; font-size: 22px; font-weight: 800; color: var(--warn); }
+.shop-head { margin: 14px 0 2px; font-size: 18px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.shop-head .sub { font-weight: 400; }
+.card-grid.tight { padding-bottom: 0; }
+.shop-card { min-height: 120px; }
+.shop-list { display: flex; flex-direction: column; gap: 8px; }
+.shop-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; font-weight: 400; }
+.shop-row em { color: var(--muted); font-style: normal; font-size: 14px; }
+.shop-row span:last-child { color: var(--warn); font-weight: 600; }
+#screen-dock { padding-bottom: 90px; }
+#screen-dock .bar h2 { flex: 0 1 auto; }
+.sonar-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.sonar-card { min-height: 90px; }
+#sonar[hidden] { display: none; }
+
+/* Phone: keep the fixed sound control and badge from covering buttons, and tighten cards */
+@media (max-width: 600px) {
+  main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .screen { min-height: 0; }
+  .row { flex-wrap: wrap; }
+  .row button { flex: 1 1 30%; font-size: 15px; padding: 10px 12px; }
+  .hand .card, .offer .card { padding: 10px 12px; gap: 3px; }
+  .hand .card strong, .offer .card strong { font-size: 17px; }
+  .card-text { font-size: 13px; }
+  .hud span:nth-child(2) { font-size: 19px; }
+  #screen-results { padding-bottom: 20px; }
+}

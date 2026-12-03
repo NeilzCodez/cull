@@ -15,6 +15,7 @@ const FILES = [
   "js/data/species.js",
   "js/data/cards.js",
   "js/data/anglers.js",
+  "js/data/upgrades.js",
   "js/engine/clock.js",
   "js/engine/livewell.js",
   "js/engine/save.js",
