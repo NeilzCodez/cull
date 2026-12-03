@@ -125,18 +125,72 @@
   <div id="howto" class="overlay" hidden role="dialog" aria-label="How to play">
     <div class="overlay-card howto">
       <h2>How to play</h2>
-      <h3>The goal</h3>
-      <p>Fish a season on the tournament trail: Local Jackpot, Club Tournament, Regional, then the Championship. Each stage has a field of rival anglers, and only the top finishers make the cut. Win the Championship to win the season.</p>
-      <h3>Your tackle box</h3>
-      <p>Pick 5 cards before your first day. At every spot you draw 3. Each card costs clock time and shows a Read (Strong, Fair, Poor) for this spot and today's conditions: season, wind, water clarity and cold fronts. Lures can snag and break off. Baits run out.</p>
-      <h3>Fighting a fish</h3>
-      <p>Press and hold on the water to reel. Keep the tension meter out of the red or the line snaps. Let go to ease off, but the fish takes line back.</p>
-      <h3>Culling</h3>
-      <p>Your livewell holds 5 fish. Weights are guesses (~) until you weigh them. When it's full, tap the fish you want to cull for the new one.</p>
-      <h3>The clock</h3>
-      <p>Weigh-in is at 3:00. Moving spots takes time. Every minute late costs a pound, and more than 15 minutes late is a disqualification.</p>
-      <h3>Dock talk</h3>
-      <p>Rumors from the field tell you who's leading and roughly where the cut line is. Use it to decide when to play it safe and when to swing for a big one.</p>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="basics" role="tab">Basics</button>
+        <button class="tab" data-tab="bass" role="tab">Bass Fishing</button>
+        <button class="tab" data-tab="catfish" role="tab">Catfishing</button>
+      </div>
+
+      <section class="tab-panel" data-panel="basics">
+        <h3>The goal</h3>
+        <p>Fish a season on the tournament trail: Local Jackpot, Club Tournament, Regional, then the Championship. Each stage has a field of rival anglers, and only the top finishers make the cut. Win the Championship to win the season.</p>
+        <h3>Your tackle box</h3>
+        <p>Pick 5 cards before your first day. They carry through the season. At every spot you draw 3. Each card costs clock time and shows a Read (Strong, Fair, Poor) for this spot and today's conditions: season, wind, water clarity and cold fronts.</p>
+        <h3>Moving spots</h3>
+        <p>Moving costs 20 minutes and redraws your hand. Each move also offers a new card or a bait refill. Skipping keeps your box lean so your best cards come up more often.</p>
+        <h3>Fighting a fish</h3>
+        <p>Press and hold on the water to reel. Keep the tension meter out of the red or the line snaps. Let go to ease off, but the fish takes line back. Tired fish give up line, so be patient with big ones.</p>
+        <h3>Culling</h3>
+        <p>Your livewell holds 5 fish. Weights are guesses (~) until you weigh them, which costs a minute. When it's full, tap the fish you want to cull for the new one.</p>
+        <h3>The clock</h3>
+        <p>Weigh-in is at 3:00 and the run back takes 20 minutes. Every minute late costs a pound, and more than 15 minutes late is a disqualification.</p>
+        <h3>Dock talk</h3>
+        <p>Rumors from the field tell you who's leading and roughly where the cut line is. Your rival always brags heavy. Use it to decide when to play it safe and when to swing for a big one.</p>
+      </section>
+
+      <section class="tab-panel" data-panel="bass" hidden>
+        <h3>The pace</h3>
+        <p>Fast and high-rep. Each card you play is a flurry of casts, so bites come often. Fish are smaller (largemouth up to about 9 lb, smallmouth up to about 6), so a winning bag is five solid fish, not one giant.</p>
+        <h3>Schools spook</h3>
+        <p>Every fish you catch at a spot makes the next bite there less likely. Catch a few, then move.</p>
+        <h3>Lures snag, shiners run out</h3>
+        <p>Lures can be used all day, but they can snag and break off for the rest of the season. The Jig and Crankbait snag most. Live Shiners are the only live bait: big fish, limited supply, and banned on artificial-only days.</p>
+        <h3>Reading the lake</h3>
+        <ul>
+          <li><strong>Windy or stained water:</strong> Spinnerbait, Bladed Jig, Crankbait.</li>
+          <li><strong>Cold or clear water:</strong> Jerkbait, Drop Shot, Jig.</li>
+          <li><strong>Warm days and low light</strong> (early and late): Topwater Frog, Buzzbait.</li>
+          <li><strong>Cold front:</strong> the Ned Rig gets bites when nothing else will.</li>
+          <li><strong>Swinging for a giant:</strong> Swimbait, Jig, Frog, Live Shiners.</li>
+          <li><strong>Smallmouth:</strong> Crankbait and Drop Shot draw them on points and rock.</li>
+        </ul>
+        <h3>Strategy</h3>
+        <p>Fill your livewell early with a reliable bait like the Plastic Worm, then cull up with big-fish cards in the afternoon. Weigh the close calls before you cull.</p>
+      </section>
+
+      <section class="tab-panel" data-panel="catfish" hidden>
+        <h3>The pace</h3>
+        <p>Slow and patient. Each card is a couple of long waits, so you get fewer bites, but the fish are much bigger: channel cats up to about 25 lb, flatheads up to about 60 and blues up to about 80. Fights are long and heavy. Ease off when the drag screams.</p>
+        <h3>Your bait picks the fish</h3>
+        <ul>
+          <li><strong>Channel cats:</strong> Chicken Livers, Hot Dogs, Shrimp, Stink Bait, Nightcrawlers.</li>
+          <li><strong>Blues:</strong> Cut Skipjack is the trophy bait. Cut Shad pulls blues and channels.</li>
+          <li><strong>Flatheads:</strong> live bait. Live Bluegill for monsters, Live Shiners for flatheads and blues.</li>
+        </ul>
+        <h3>Bait gets used up</h3>
+        <p>A bait is gone when a fish takes it, or sometimes when it washes off the hook. Chicken Livers wash off fast and Hot Dogs hardly ever do. Your baits are restocked every morning.</p>
+        <h3>Catch your own bait</h3>
+        <p>Catch bait takes 25 minutes. In shallow cover or open water you throw a cast net for shad, and sometimes shiners. Over a deep hole you use a sabiki rig for skipjack. Fresh bait goes straight into your hand.</p>
+        <h3>Rigs</h3>
+        <ul>
+          <li><strong>Chum the Hole:</strong> better bites at a deep hole until you move.</li>
+          <li><strong>Santee Rig Drift:</strong> more bites on flats and channel edges, smaller fish.</li>
+          <li><strong>Circle Hooks:</strong> fewer missed hooksets at this spot.</li>
+        </ul>
+        <h3>Strategy</h3>
+        <p>Deep holes are home water. Stink Bait is strong in summer and weak in cold water. One big blue can carry a whole bag, so it's often worth burning time on Cut Skipjack once you have a few fish in the livewell.</p>
+      </section>
+
       <div class="row">
         <button id="btn-howto-close" class="primary">Back</button>
         <button id="btn-replay-tips" class="ghost">Replay tutorial tips</button>

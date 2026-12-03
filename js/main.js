@@ -670,9 +670,15 @@ $("#btn-end-season").addEventListener("click", () => {
   paintContinue();
   show("title");
 });
-const openHowTo = () => { $("#howto").hidden = false; };
-$("#btn-howto-title").addEventListener("click", openHowTo);
-$("#btn-howto-pause").addEventListener("click", openHowTo);
+function howToTab(id) {
+  for (const t of document.querySelectorAll("#howto .tab")) t.classList.toggle("active", t.dataset.tab === id);
+  for (const p of document.querySelectorAll("#howto .tab-panel")) p.hidden = p.dataset.panel !== id;
+  $("#howto .overlay-card").scrollTop = 0;
+}
+for (const t of document.querySelectorAll("#howto .tab")) t.addEventListener("click", () => howToTab(t.dataset.tab));
+const openHowTo = (tab = "basics") => { howToTab(tab); $("#howto").hidden = false; };
+$("#btn-howto-title").addEventListener("click", () => openHowTo("basics"));
+$("#btn-howto-pause").addEventListener("click", () => openHowTo(mode?.id || "basics")); // opens on the mode you're playing
 $("#btn-howto-close").addEventListener("click", () => { $("#howto").hidden = true; });
 $("#btn-replay-tips").addEventListener("click", () => {
   tipState = { seen: [], off: false };
