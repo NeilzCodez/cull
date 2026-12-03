@@ -5,6 +5,7 @@ import { STYLES } from "../data/anglers.js";
 import { TackleBox, shuffle } from "./deck.js";
 import { Clock } from "./clock.js";
 import { conditionTags } from "./conditions.js";
+import { bestLegalBag } from "./rules.js";
 import { biteChance, playCard, hookset, rollFish, freshBoosts, applyBoost, baitUsed, catchBait, CATCH_BAIT_MINUTES } from "./fishing.js";
 
 const START = 6 * 60, WEIGH_IN = 15 * 60;
@@ -106,7 +107,7 @@ export function simulateDay(angler, mode, cond, { landBonus = 0, box: boxIds, tr
         clock.spend(mode.tempo === "slow" ? 8 : 2);
         if (Math.random() < land) {
           const fish = rollFish(mode, c, boosts);
-          catches.push({ t: clock.now, weightLb: fish.weightLb, name: fish.name });
+          catches.push({ t: clock.now, weightLb: fish.weightLb, lengthIn: fish.lengthIn, species: fish.species, name: fish.name });
           caughtHere++;
           misses = 0;
         } else misses++;
@@ -116,8 +117,7 @@ export function simulateDay(angler, mode, cond, { landBonus = 0, box: boxIds, tr
   return catches;
 }
 
-// Their bag at a given time: the best fish caught so far, culled to the bag size.
-export function bagAt(catches, t, bagSize) {
-  const w = catches.filter((c) => c.t <= t).map((c) => c.weightLb).sort((a, b) => b - a).slice(0, bagSize);
-  return Math.round(w.reduce((a, b) => a + b, 0) * 100) / 100;
+// Their bag at a given time: the best legal fish caught so far, culled to the bag size.
+export function bagAt(catches, t, bagSize, rule = null) {
+  return bestLegalBag(rule, catches.filter((c) => c.t <= t), bagSize);
 }

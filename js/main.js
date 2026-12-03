@@ -10,6 +10,8 @@ import { startFight } from "./engine/fight.js";
 import { loadSave, writeSave } from "./engine/save.js";
 import { sound } from "./engine/audio.js";
 import { STAGES, PLAYER, DOCK_TALK_TIMES, newSeason, simulateField, dockTalk, finishDay, advance, morningRestock, saveSeason, loadSeason, clearSeason, anglerById, styleLabel } from "./engine/season.js";
+import { sizeProblem, overLimit, judgeBag } from "./engine/rules.js";
+import { seasonRule } from "./engine/season.js";
 import { UPGRADES, TRAVEL_WITH_TROLLING, cardPrice, BAIT_RESTOCK, REMOVE_BASE, REMOVE_STEP } from "./data/upgrades.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -104,6 +106,7 @@ function openBriefing() {
   $("#loadout-mode").textContent = `${mode.name}: ${dayLabel()}`;
   renderChips($("#loadout-conditions"), cond);
   const cutText = st.cut === 1 ? "Win it to take the season." : `Top ${st.cut} make the cut.`;
+  $("#loadout-rule").textContent = rule() ? `Tournament rules: ${rule().name}.` : "";
   $("#loadout-quota").textContent = `${st.field} anglers. ${cutText}${st.days > 1 ? " Weights add up across days." : ""} Weigh-in at ${Clock.format(WEIGH_IN)}.`;
   const lines = [];
   if (season.stage === 0 && season.day === 0) lines.push(`Your rival this season: ${season.rival.name}. They'll follow you up the trail.`);
@@ -120,6 +123,7 @@ function openBriefing() {
   renderLoadout();
   show("loadout");
   if (!season.box) showTip("pick");
+  if (rule()) showTip("rules");
 }
 
 const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
@@ -195,6 +199,7 @@ function startDay() {
   talkEst = { leader: null, cut: null };
   $("#day-mode").textContent = dayLabel();
   renderChips($("#day-conditions"), cond);
+  if (rule()) $("#day-conditions").insertAdjacentHTML("beforeend", `<span class="chip rule">${rule().name}</span>`);
   $("#dock-talk").hidden = true;
   $("#dock-talk").innerHTML = "";
   show("day");
@@ -286,10 +291,11 @@ function render() {
   for (let i = 0; i < livewell.bagSize; i++) {
     const f = livewell.fish[i];
     const d = document.createElement("button");
-    d.className = "slot" + (f ? " filled" : "") + (f?.weighed ? " weighed" : "") + (culling && f ? " cullable" : "");
-    d.textContent = f ? (f.weighed ? `${f.weightLb}` : `~${f.estLb}`) : "";
+    const canCull = culling && f && (!cullOnly || cullOnly.includes(f));
+    d.className = "slot" + (f ? " filled" : "") + (f?.weighed ? " weighed" : "") + (canCull ? " cullable" : "");
+    d.innerHTML = f ? `<span>${f.weighed ? f.weightLb : `~${f.estLb}`}</span><small>${f.weighed ? f.lengthIn : `~${f.estLen}`}"</small>` : "";
     d.title = f ? f.name : "Empty";
-    d.disabled = !f || busy || (!culling && (f.weighed || !!pending || !!offer));
+    d.disabled = !f || busy || (culling ? !canCull : (f.weighed || !!pending || !!offer));
     if (f) d.addEventListener("click", () => slotTap(i));
     slots.appendChild(d);
   }
@@ -347,16 +353,18 @@ function render() {
 
   $("#btn-move").disabled = !!(busy || pending || offer);
   $("#btn-weigh").disabled = !!(busy || pending || offer);
-  $("#btn-keep").hidden = culling;
+  $("#btn-keep").hidden = culling || !!(pending?.weighed && sizeProblem(rule(), pending));
   $("#btn-scale").hidden = !pending || pending.weighed;
-  $("#btn-scale").textContent = weighMin() ? `Weigh it (${weighMin()} min)` : "Weigh it";
+  $("#btn-scale").textContent = weighMin() ? `Weigh and measure (${weighMin()} min)` : "Weigh and measure";
 }
 
 // Tapping a livewell fish: cull it (when choosing what to cull) or put it on the scale.
 function slotTap(i) {
   const f = livewell.fish[i];
   if (culling) {
+    if (cullOnly && !cullOnly.includes(f)) return;
     sound.cull();
+    cullOnly = null;
     const culled = livewell.cullAt(i, pending);
     caughtHere++;
     setMsg(`Culled the ${shown(culled)} lb ${culled.name}. ${pending.name} goes in the livewell.${culled.weighed ? "" : ` (It actually weighed ${culled.weightLb} lb.)`}`);
@@ -368,12 +376,33 @@ function slotTap(i) {
   sound.weigh();
   clock.spend(weighMin());
   f.weighed = true;
-  setMsg(`On the scale: ${f.name}, ${f.weightLb} lb. You guessed ${f.estLb}.`);
+  const prob = sizeProblem(rule(), f);
+  if (prob) {
+    livewell.fish.splice(i, 1);
+    sound.release();
+    setMsg(`On the board: ${f.name}, ${f.lengthIn} in. It's ${prob}, so it goes back. Better now than a penalty at weigh-in.`);
+    return render();
+  }
+  const o = overLimit(rule(), f);
+  const twins = o ? livewell.fish.filter((x) => x.weighed && overLimit(rule(), x)?.key === o.key) : [];
+  const warn = o && twins.length > o.max ? ` That's ${twins.length} over ${o.len} inches. Only ${o.max} will count, so cull the extra.` : "";
+  setMsg(`On the scale: ${f.name}, ${f.weightLb} lb and ${f.lengthIn} in. You guessed ${f.estLb} lb and ${f.estLen} in.${warn}`);
   render();
 }
 
 const later = (fn) => setTimeout(fn, 1200);
 const shown = (f) => (f.weighed ? f.weightLb : `~${f.estLb}`);
+const shownLen = (f) => (f.weighed ? `${f.lengthIn} in` : `~${f.estLen} in`);
+const rule = () => (season ? seasonRule(season) : null);
+
+// Measured fish that already use up a "one over" allowance this new fish would also need.
+function overConflicts(fish) {
+  const o = overLimit(rule(), fish);
+  if (!o || !fish.weighed) return null;
+  const same = livewell.fish.filter((f) => f.weighed && overLimit(rule(), f)?.key === o.key);
+  return same.length >= o.max ? { o, same } : null;
+}
+let cullOnly = null; // when set, only these fish can be culled (a "one over" swap)
 
 function play(id) {
   const c = CARDS[id];
@@ -435,7 +464,7 @@ function beginFight(fish) {
       busy = false;
       if (result === "landed") {
         pending = fish;
-        setMsg(`Landed a ${fish.name}. Looks like about ${fish.estLb} lb. Keep it, weigh it, or release it?`);
+        setMsg(`Landed a ${fish.name}. Looks like about ${fish.estLb} lb and ${fish.estLen} in.${lengthHint(fish)} Keep it, weigh it, or release it?`);
         $("#keep-row").hidden = false;
         showTip("landed");
       } else {
@@ -447,7 +476,30 @@ function beginFight(fish) {
   });
 }
 
+// A nudge when the eyeball guess is close to a length line.
+function lengthHint(f) {
+  const r = rule();
+  if (!r) return "";
+  const near = (line) => Math.abs(f.estLen - line) <= 1;
+  if (r.min && near(r.min)) return ` Close to the ${r.min} inch minimum.`;
+  if (r.slot && f.estLen >= r.slot[0] - 1 && f.estLen <= r.slot[1] + 1) return ` Could be in the ${r.slot[0]} to ${r.slot[1]} inch slot.`;
+  const o = overLimit(r, f, f.estLen + 1);
+  if (o) return ` Might be over ${o.len} inches.`;
+  return "";
+}
+
 function decide(keep) {
+  if (keep && pending.weighed) {
+    // Known over a "one over" limit: swap it for one of the others, or let it go.
+    const clash = overConflicts(pending);
+    if (clash) {
+      culling = true;
+      cullOnly = clash.same;
+      setMsg(`You already have your ${clash.o.max === 1 ? "one" : clash.o.max} over ${clash.o.len} inches. Tap that fish to cull it for this one, or release this one.`);
+      showTip("cull");
+      return render();
+    }
+  }
   if (keep && !livewell.full) {
     sound.keep();
     livewell.place(pending);
@@ -465,6 +517,7 @@ function decide(keep) {
   }
   pending = null;
   culling = false;
+  cullOnly = null;
   $("#keep-row").hidden = true;
   hideFight();
   render();
@@ -474,7 +527,13 @@ function weighPending() {
   sound.weigh();
   clock.spend(weighMin());
   pending.weighed = true;
-  setMsg(`On the scale: ${pending.weightLb} lb. You guessed ${pending.estLb}. Keep it or release it?`);
+  const prob = sizeProblem(rule(), pending);
+  if (prob) {
+    setMsg(`On the board: ${pending.lengthIn} in, ${pending.weightLb} lb. It's ${prob}, so it has to go back.`);
+    return render();
+  }
+  const clash = overConflicts(pending);
+  setMsg(`On the scale: ${pending.weightLb} lb and ${pending.lengthIn} in. You guessed ${pending.estLb} lb and ${pending.estLen} in.${clash ? ` You already have your ${clash.o.max === 1 ? "one" : clash.o.max} over ${clash.o.len}.` : ""} Keep it or release it?`);
   render();
 }
 
@@ -547,9 +606,10 @@ function weighIn() {
   clock.spend(travelMin());
   const late = clock.lateResult();
   const raw = livewell.bagWeight();
-  const final = late.disqualified ? 0 : Math.max(0, Math.round((raw - late.penaltyLb) * 100) / 100);
+  const judged = judgeBag(rule(), livewell.fish);
+  const final = late.disqualified ? 0 : Math.max(0, Math.round((judged.weight - judged.penalty - late.penaltyLb) * 100) / 100);
   const st = stage();
-  const biggest = late.disqualified ? 0 : Math.max(0, ...livewell.fish.map((f) => f.weightLb));
+  const biggest = late.disqualified ? 0 : Math.max(0, ...judged.counted.map((f) => f.weightLb));
   const res = finishDay(season, field, mode.bagSize, final, biggest);
 
   const save = loadSave();
@@ -567,6 +627,7 @@ function weighIn() {
   $("#results-title").textContent = late.disqualified ? "Disqualified" : titles[res.outcome];
   const lines = [`${st.name}, day ${season.day + 1} of ${st.days}. Checked in at ${Clock.format(clock.now)}.`];
   lines.push(`Your bag: ${livewell.fish.length} fish, ${raw} lb on the official scale${livewell.allWeighed ? "" : ` (your eyeball total was ${livewell.estimatedBag()} lb)`}.`);
+  for (const t of judged.tossed) lines.push(`The ${t.fish.weightLb} lb ${t.fish.name.toLowerCase()} (${t.fish.lengthIn} in) didn't count: ${t.why}. Minus 1 lb.`);
   if (late.late) lines.push(late.disqualified ? `${late.late} minutes late. Past the 15 minute cutoff, so today's bag doesn't count.` : `${late.late} minutes late: minus ${late.penaltyLb} lb.`);
   lines.push(`You're ${ordinal(res.place)} of ${res.rows.length}.${res.outcome === "nextDay" ? (st.cut > 1 ? ` The cut line is ${res.rows[st.cut - 1].total} lb so far.` : "") : ""}`);
   if (res.outcome === "madeCut") lines.push(`On to the ${STAGES[season.stage + 1].name}.`);
@@ -576,7 +637,7 @@ function weighIn() {
   $("#results-body").innerHTML = lines.map((l) => `<p>${l}</p>`).join("")
     + `<div class="payday"><p class="label">Payday</p>${res.pay.map((p) => `<p><span>${p.label}</span><span>${money(p.amount)}</span></p>`).join("")}<p class="pay-total"><span>Cash on hand</span><span>${money(season.cash)}</span></p></div>`;
   $("#results-fish").innerHTML = [...livewell.fish].sort((a, b) => b.weightLb - a.weightLb)
-    .map((f) => `<li><span>${f.name}</span><span>${f.weightLb} lb${f.weighed ? "" : ` <em>(guessed ${f.estLb})</em>`}</span></li>`).join("");
+    .map((f) => `<li class="${judged.tossed.some((t) => t.fish === f) ? "tossed" : ""}"><span>${f.name} <em>${f.lengthIn} in</em></span><span>${f.weightLb} lb${f.weighed ? "" : ` <em>(guessed ${f.estLb})</em>`}</span></li>`).join("");
   renderLeaderboard(res, st);
 
   advance(season);
@@ -711,6 +772,7 @@ const TIPS = {
   cull: ["Culling", "The livewell is full, so something has to go. Tap the fish you want to cull, or release the new one. Guesses can be off, so weigh the close calls."],
   offer: ["New tackle", "Every time you move, you can add a new card or restock a bait. Skipping keeps your box lean, so your best cards come up more often."],
   talk: ["Dock talk", "Rumors from the field: who's catching, who's leading, and roughly where the cut line is. If you're short late in the day, it might be time to swing for a big one."],
+  rules: ["Length limits", "Every stage posts length rules, like a minimum size or only one fish over a certain length. Weights and lengths are guesses until you weigh and measure a fish. Bring an illegal fish to weigh-in and it won't count, and it costs you a pound."],
   dock: ["The dock", "Spend your winnings between days. Boat upgrades last the whole season. The tackle shop has new cards, the bait shop sells extra supply, and paying to remove weak cards keeps your box lean."],
   board: ["The leaderboard", "Finish above the dashed line to make the cut and move up the trail. Miss it and your season ends. Win the Championship to win the season."],
 };

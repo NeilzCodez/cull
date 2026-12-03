@@ -3,6 +3,8 @@ import { ANGLERS, RIVALS, STYLES } from "../data/anglers.js";
 import { CARDS } from "../data/cards.js";
 import { shuffle } from "./deck.js";
 import { simulateDay, bagAt } from "./fieldsim.js";
+import { RULES } from "../data/rules.js";
+import { ruleById } from "./rules.js";
 
 export const STAGES = [
   { id: "local", name: "Local Jackpot", days: 1, field: 20, cut: 10, landBonus: -0.06 },
@@ -73,7 +75,12 @@ function startStage(s, advancing) {
   s.totals = { [PLAYER]: 0 };
   for (const id of s.roster) s.totals[id] = 0;
   s.day = 0;
+  // Each stage posts its own length rules.
+  const list = RULES[s.modeId];
+  s.rule = list[Math.floor(Math.random() * list.length)].id;
 }
+
+export const seasonRule = (s) => ruleById(s.rule);
 
 // Simulate every rival's day up front so dock talk and the leaderboard come from the same results.
 export function simulateField(s, mode, cond) {
@@ -89,7 +96,7 @@ export function simulateField(s, mode, cond) {
 
 // Standings at a moment in the day: running totals plus each bag so far.
 export function standingsAt(s, field, t, bagSize, playerBag) {
-  const rows = s.roster.map((id) => ({ id, total: s.totals[id] + bagAt(field[id], t, bagSize) }));
+  const rows = s.roster.map((id) => ({ id, total: s.totals[id] + bagAt(field[id], t, bagSize, ruleById(s.rule)) }));
   rows.push({ id: PLAYER, total: s.totals[PLAYER] + playerBag });
   return rows.sort((a, b) => b.total - a.total);
 }
@@ -123,7 +130,7 @@ export function dockTalk(s, field, from, to, bagSize) {
   }
   // Your rival brags, and brags big: their claim runs 10 to 30% heavy.
   const rival = ai.find((r) => r.id === s.rival.id);
-  if (rival && rival.id !== leader.id && Math.random() < 0.5) {
+  if (rival && rival.total >= 1 && rival.id !== leader.id && Math.random() < 0.5) {
     const claim = Math.round(rival.total * (1.1 + Math.random() * 0.2) * 2) / 2;
     msgs.push(`${s.rival.name} is telling everyone they've got ${claim} lb. Sure they do.`);
   }
@@ -149,7 +156,7 @@ function dayPay(rank, fieldSize) {
 export function finishDay(s, field, bagSize, playerFinal, playerBiggest = 0) {
   const st = STAGES[s.stage];
   const today = { [PLAYER]: playerFinal };
-  for (const id of s.roster) today[id] = bagAt(field[id], WEIGH_IN, bagSize);
+  for (const id of s.roster) today[id] = bagAt(field[id], WEIGH_IN, bagSize, ruleById(s.rule));
   for (const id of Object.keys(today)) s.totals[id] = Math.round((s.totals[id] + today[id]) * 100) / 100;
 
   // Ties go to the player: you beat them at the scale.

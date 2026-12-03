@@ -1,5 +1,6 @@
 // Pure fishing math, kept separate from the UI so it can be tested and tuned on its own.
 import { SPECIES } from "../data/species.js";
+import { lengthFor } from "../data/rules.js";
 
 export const BASE_BITE = { fast: 0.12, slow: 0.3 }; // per cast (bass) or per wait (catfish)
 const GOOD = 1.35, BAD = 0.65, OFF_SPOT = 0.55, SPOOK = 0.8;
@@ -50,13 +51,20 @@ export function rollFish(mode, card, boosts) {
     stamina: Math.min(0.95, sp.fight.stamina * scale),
     tension: card.tension || 1,
   };
-  return { species: id, name: sp.name, weightLb, estLb: eyeball(weightLb), weighed: false, alive: true, fight };
+  const lengthIn = lengthFor(id, weightLb);
+  return { species: id, name: sp.name, weightLb, lengthIn, estLb: eyeball(weightLb), estLen: eyeballLength(lengthIn), weighed: false, alive: true, fight };
 }
 
 // Eyeballing a fish: usually within about 12%, rounded to the quarter pound.
 export function eyeball(weightLb) {
   const g = (Math.random() + Math.random() + Math.random() - 1.5) * 0.24; // rough bell curve, about +/-12%
   return Math.max(0.25, Math.round(weightLb * (1 + g) * 4) / 4);
+}
+
+// Eyeballing length is easier than weight: usually within about 5%, rounded to the quarter inch.
+export function eyeballLength(lengthIn) {
+  const g = (Math.random() + Math.random() + Math.random() - 1.5) * 0.1;
+  return Math.round(lengthIn * (1 + g) * 4) / 4;
 }
 
 export const WEIGH_MINUTES = 1;

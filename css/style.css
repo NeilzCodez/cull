@@ -306,3 +306,11 @@ button.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.5); }
   .hud span:nth-child(2) { font-size: 19px; }
   #screen-results { padding-bottom: 20px; }
 }
+
+/* ---------- v0.5.1: length limits ---------- */
+.rule-note { margin: 6px 0 2px; color: var(--warn); font-weight: 600; }
+.chip.rule { border-color: #a5b4fc; color: #c7d2fe; }
+button.slot { flex-direction: column; gap: 0; line-height: 1.1; }
+button.slot small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.results-fish li.tossed span { text-decoration: line-through; color: var(--danger); }
+.results-fish li em { color: var(--muted); font-style: normal; font-size: 13px; }
