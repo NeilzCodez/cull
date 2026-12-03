@@ -55,10 +55,22 @@ export const sound = {
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
       ctx = new AC();
       build();
+      // iPhone: also play one silent sample inside the tap so iOS fully wakes the audio system.
+      try {
+        const b = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = b;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {}
       ramp(master.gain, targetGain(), 2.5); // fade in instead of starting at full level
     }
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
   },
+
+  // Phones suspend audio when the app goes to the background.
+  suspend() { if (ctx && ctx.state === "running") ctx.suspend().catch(() => {}); },
+  resume() { if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); },
 
   toggle() {
     enabled = !enabled;

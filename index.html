@@ -25,6 +25,7 @@
       <p class="tagline">Five fish. One sundown. Make every cast count.</p>
       <button id="btn-continue" class="primary" hidden>Continue season</button>
       <button id="btn-play" class="primary">New season</button>
+      <button id="btn-howto-title" class="ghost">How to play</button>
       <p id="version" class="version"></p>
     </section>
 
@@ -57,7 +58,7 @@
 
     <section id="screen-day" class="screen" hidden>
       <header class="bar">
-        <button id="btn-quit-day" class="ghost">Quit</button>
+        <button id="btn-pause" class="ghost">Pause</button>
         <h2 id="day-mode"></h2>
         <div id="day-conditions" class="chips"></div>
       </header>
@@ -101,6 +102,48 @@
       </div>
     </section>
   </main>
+  <div id="tip" class="tip" hidden role="dialog" aria-live="polite">
+    <strong id="tip-title"></strong>
+    <p id="tip-text"></p>
+    <div class="row">
+      <button id="btn-tip-ok" class="primary">Got it</button>
+      <button id="btn-tip-skip" class="ghost">Skip tutorial</button>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay" hidden role="dialog" aria-label="Paused">
+    <div class="overlay-card">
+      <h2>Paused</h2>
+      <button id="btn-resume" class="primary">Resume</button>
+      <button id="btn-howto-pause" class="ghost">How to play</button>
+      <button id="btn-save-quit" class="ghost">Save and quit</button>
+      <p class="sub">Your season is saved. You'll pick up from this morning's briefing.</p>
+      <button id="btn-end-season" class="ghost danger">End season</button>
+    </div>
+  </div>
+
+  <div id="howto" class="overlay" hidden role="dialog" aria-label="How to play">
+    <div class="overlay-card howto">
+      <h2>How to play</h2>
+      <h3>The goal</h3>
+      <p>Fish a season on the tournament trail: Local Jackpot, Club Tournament, Regional, then the Championship. Each stage has a field of rival anglers, and only the top finishers make the cut. Win the Championship to win the season.</p>
+      <h3>Your tackle box</h3>
+      <p>Pick 5 cards before your first day. At every spot you draw 3. Each card costs clock time and shows a Read (Strong, Fair, Poor) for this spot and today's conditions: season, wind, water clarity and cold fronts. Lures can snag and break off. Baits run out.</p>
+      <h3>Fighting a fish</h3>
+      <p>Press and hold on the water to reel. Keep the tension meter out of the red or the line snaps. Let go to ease off, but the fish takes line back.</p>
+      <h3>Culling</h3>
+      <p>Your livewell holds 5 fish. Weights are guesses (~) until you weigh them. When it's full, tap the fish you want to cull for the new one.</p>
+      <h3>The clock</h3>
+      <p>Weigh-in is at 3:00. Moving spots takes time. Every minute late costs a pound, and more than 15 minutes late is a disqualification.</p>
+      <h3>Dock talk</h3>
+      <p>Rumors from the field tell you who's leading and roughly where the cut line is. Use it to decide when to play it safe and when to swing for a big one.</p>
+      <div class="row">
+        <button id="btn-howto-close" class="primary">Back</button>
+        <button id="btn-replay-tips" class="ghost">Replay tutorial tips</button>
+      </div>
+    </div>
+  </div>
+
   <div id="version-badge" class="version-badge" aria-label="Game version"></div>
   <div class="sound-ctl">
     <button id="btn-sound" class="sound-toggle" aria-label="Mute or unmute">Sound</button>

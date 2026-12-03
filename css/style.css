@@ -224,3 +224,42 @@ button.slot.filled:not(:disabled) { cursor: pointer; }
 .style-tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; margin-left: 6px; white-space: nowrap; }
 .style-tag.rival { color: var(--danger); border-color: var(--danger); }
 #screen-results { padding-bottom: 70px; }
+
+/* ---------- v0.4.1: tutorial tips, pause, how to play ---------- */
+.tip {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px));
+  width: min(560px, calc(100% - 24px)); z-index: 80;
+  background: #0d3440; border: 2px solid var(--accent); border-radius: 16px;
+  padding: 16px 18px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.tip[hidden] { display: none; }
+.tip strong { font-size: 19px; color: var(--accent); }
+.tip p { margin: 8px 0 14px; font-size: 16px; line-height: 1.4; }
+.tip .row { justify-content: flex-start; }
+
+.overlay {
+  position: fixed; inset: 0; z-index: 90; background: rgba(2, 14, 18, 0.82);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.overlay[hidden] { display: none; }
+#howto { z-index: 95; }
+.overlay-card {
+  width: min(460px, 100%); max-height: 100%; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+  padding: 22px; display: flex; flex-direction: column; gap: 12px;
+}
+.overlay-card h2 { margin: 0 0 4px; color: var(--accent); }
+.overlay-card .sub { margin: -6px 0 4px; font-size: 13px; }
+.overlay-card.howto { width: min(620px, 100%); gap: 6px; }
+.howto h3 { margin: 10px 0 0; font-size: 16px; color: var(--warn); }
+.howto p { margin: 2px 0; line-height: 1.45; }
+.howto .row { margin-top: 12px; justify-content: flex-start; flex-wrap: wrap; }
+button.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.5); }
+#screen-title .ghost { margin-top: 4px; }
+@media (max-width: 600px) {
+  .bar { flex-wrap: wrap; }
+  .bar h2 { font-size: 19px; flex: 1; }
+  .bar .chips { width: 100%; margin-left: 0; justify-content: flex-start; }
+  .vol-label { display: none; }
+}

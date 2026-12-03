@@ -57,7 +57,11 @@ const paintSound = () => {
 paintSound();
 soundBtn.addEventListener("click", () => { sound.unlock(); sound.toggle(); sound.calm(); paintSound(); });
 volSlider.addEventListener("input", () => { sound.unlock(); sound.setVolume(volSlider.value / 100); paintSound(); });
-document.addEventListener("pointerdown", () => { sound.unlock(); }, { once: true });
+// iPhone Safari only lets audio start inside a finished tap (touchend or click), not pointerdown.
+for (const ev of ["touchend", "click", "keydown"]) document.addEventListener(ev, () => sound.unlock(), { passive: true });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { sound.suspend(); autoPause(); } else sound.resume();
+});
 
 // ---------- Mode select ----------
 function renderModes() {
@@ -110,6 +114,7 @@ function openBriefing() {
     : "Read the lake, then pick 5 cards for your tackle box. It carries through the whole season. At every spot you draw 3.";
   renderLoadout();
   show("loadout");
+  if (!season.box) showTip("pick");
 }
 
 const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
@@ -189,6 +194,8 @@ function startDay() {
   $("#dock-talk").innerHTML = "";
   show("day");
   newSpot(true);
+  showTip("hand");
+  if (mode.canCatchBait) showTip("catch");
 }
 
 function spotFor() {
@@ -210,7 +217,7 @@ function newSpot(first = false) {
   hideFight();
   const arrive = first ? `Boats away. First stop: ${SPOT_NAMES[spot]}.` : `Ran ${mode.travelMinutes} minutes to ${SPOT_NAMES[spot]}.`;
   setMsg(offer ? `${arrive} Pick a card for your tackle box, or skip.` : arrive);
-  if (offer) setTimeout(() => sound.offer(), 900);
+  if (offer) { setTimeout(() => sound.offer(), 900); showTip("offer"); }
   render();
 }
 
@@ -402,6 +409,10 @@ function play(id) {
   sound.fight();
   setMsg(mode.tempo === "slow" ? `Rod tip loads up after ${r.minutes} minutes. Fish on!` : `Fish on after ${r.minutes} minutes!`);
   render();
+  showTip("bite", () => beginFight(fish));
+}
+
+function beginFight(fish) {
   showFight();
   fight = startFight($("#fight-canvas"), {
     fish,
@@ -418,6 +429,7 @@ function play(id) {
         pending = fish;
         setMsg(`Landed a ${fish.name}. Looks like about ${fish.estLb} lb. Keep it, weigh it, or release it?`);
         $("#keep-row").hidden = false;
+        showTip("landed");
       } else {
         setMsg(result === "snapped" ? "Too much pressure. The line snapped." : "It ran and spooled you.");
         setTimeout(hideFight, 900);
@@ -437,6 +449,7 @@ function decide(keep) {
     // Livewell is full: the player chooses what to cull.
     culling = true;
     setMsg(`Livewell's full. Tap the fish you want to cull for this ${shown(pending)} lb ${pending.name}, or release it.`);
+    showTip("cull");
     return render();
   } else {
     sound.release();
@@ -478,6 +491,7 @@ function checkDockTalk() {
     sound.card();
     const el = $("#dock-talk");
     el.hidden = false;
+    showTip("talk");
     el.innerHTML = `<p class="label">Dock talk</p>` + talkFeed.slice(0, 3).map((m) => `<p><span class="talk-time">${m.time}</span> ${m.text}</p>`).join("");
     render();
   }
@@ -500,7 +514,6 @@ $("#btn-catch-bait").addEventListener("click", () => {
   render();
 });
 $("#btn-weigh").addEventListener("click", weighIn);
-$("#btn-quit-day").addEventListener("click", () => { hideFight(); sound.calm(); paintContinue(); show("title"); });
 
 // ---------- Weigh-in ----------
 function weighIn() {
@@ -542,6 +555,7 @@ function weighIn() {
   paintContinue();
   $("#btn-again").textContent = season.over ? "New season" : res.outcome === "madeCut" ? `Next: ${stage().name}` : `Day ${season.day + 1}`;
   show("results");
+  showTip("board");
 }
 
 function renderLeaderboard(res, st) {
@@ -566,6 +580,105 @@ $("#btn-again").addEventListener("click", () => {
   openBriefing();
 });
 $("#btn-results-modes").addEventListener("click", () => { renderModes(); show("modes"); });
+
+// ---------- Tutorial tips ----------
+// Short tips the first time each thing happens. Seen tips are remembered; "Skip tutorial" turns them off.
+const TIPS = {
+  pick: ["Build your tackle box", "The chips up top are today's conditions. Each card says where it fishes best, and conditions make cards stronger or weaker. Pick 5. They're your tackle box for the whole season."],
+  hand: ["Fishing a spot", "You draw 3 cards at each spot. Tap a card to fish it. Every card costs clock time, and weigh-in is at 3:00. The Read on each card (Strong, Fair, Poor) tells you how well it fits this spot right now."],
+  catch: ["Bait runs out", "Catfish bait gets used up when a fish takes it or it washes off. Use Catch bait to throw a cast net, or a sabiki rig over deep holes."],
+  bite: ["Fish on!", "Press and hold on the water to reel. Watch the tension meter on the left. If it hits the red, the line snaps. Let go to ease off, but the fish takes line back while you do."],
+  landed: ["Keep, weigh or release", "Weights are your guess (the ~ number) until you weigh the fish. Weighing costs a minute. Your livewell holds 5."],
+  cull: ["Culling", "The livewell is full, so something has to go. Tap the fish you want to cull, or release the new one. Guesses can be off, so weigh the close calls."],
+  offer: ["New tackle", "Every time you move, you can add a new card or restock a bait. Skipping keeps your box lean, so your best cards come up more often."],
+  talk: ["Dock talk", "Rumors from the field: who's catching, who's leading, and roughly where the cut line is. If you're short late in the day, it might be time to swing for a big one."],
+  board: ["The leaderboard", "Finish above the dashed line to make the cut and move up the trail. Miss it and your season ends. Win the Championship to win the season."],
+};
+const TIP_KEY = "cull.tips";
+let tipState = (() => { try { return JSON.parse(localStorage.getItem(TIP_KEY)) || { seen: [], off: false }; } catch { return { seen: [], off: false }; } })();
+const saveTips = () => { try { localStorage.setItem(TIP_KEY, JSON.stringify(tipState)); } catch {} };
+const tipQueue = [];
+let tipOpen = false;
+
+function showTip(id, then) {
+  if (tipState.off || tipState.seen.includes(id)) { then?.(); return; }
+  tipQueue.push({ id, then });
+  if (!tipOpen) nextTip();
+}
+function nextTip() {
+  const t = tipQueue.shift();
+  if (!t) { tipOpen = false; $("#tip").hidden = true; return; }
+  if (tipState.off || tipState.seen.includes(t.id)) { t.then?.(); return nextTip(); }
+  tipOpen = true;
+  const [title, text] = TIPS[t.id];
+  $("#tip-title").textContent = title;
+  $("#tip-text").textContent = text;
+  $("#tip").hidden = false;
+  $("#tip").dataset.id = t.id;
+  $("#tip")._then = t.then;
+}
+function closeTip(skipAll) {
+  const id = $("#tip").dataset.id;
+  if (skipAll) tipState.off = true; else if (!tipState.seen.includes(id)) tipState.seen.push(id);
+  saveTips();
+  const then = $("#tip")._then;
+  $("#tip").hidden = true;
+  then?.();
+  if (skipAll) { while (tipQueue.length) tipQueue.shift().then?.(); tipOpen = false; return; }
+  nextTip();
+}
+$("#btn-tip-ok").addEventListener("click", () => closeTip(false));
+$("#btn-tip-skip").addEventListener("click", () => closeTip(true));
+
+// ---------- Pause, how to play, end season ----------
+let paused = false;
+function openPause() {
+  if (paused) return;
+  paused = true;
+  fight?.pause();
+  $("#btn-end-season").textContent = "End season";
+  $("#btn-end-season").dataset.armed = "";
+  $("#pause").hidden = false;
+}
+function closePause() {
+  paused = false;
+  $("#pause").hidden = true;
+  fight?.resume();
+}
+function autoPause() {
+  if (!$("#screen-day").hidden && !paused) openPause();
+}
+$("#btn-pause").addEventListener("click", openPause);
+$("#btn-resume").addEventListener("click", closePause);
+$("#btn-save-quit").addEventListener("click", () => {
+  paused = false;
+  $("#pause").hidden = true;
+  hideFight();
+  sound.calm();
+  paintContinue();
+  show("title");
+});
+$("#btn-end-season").addEventListener("click", () => {
+  const b = $("#btn-end-season");
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to end your season"; return; }
+  paused = false;
+  $("#pause").hidden = true;
+  hideFight();
+  sound.calm();
+  clearSeason();
+  season = null;
+  paintContinue();
+  show("title");
+});
+const openHowTo = () => { $("#howto").hidden = false; };
+$("#btn-howto-title").addEventListener("click", openHowTo);
+$("#btn-howto-pause").addEventListener("click", openHowTo);
+$("#btn-howto-close").addEventListener("click", () => { $("#howto").hidden = true; });
+$("#btn-replay-tips").addEventListener("click", () => {
+  tipState = { seen: [], off: false };
+  saveTips();
+  $("#btn-replay-tips").textContent = "Tips are back on";
+});
 
 show("title");
 

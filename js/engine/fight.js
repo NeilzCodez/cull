@@ -17,10 +17,11 @@ export function startFight(canvas, { fish, fight, onEnd, onTick }) {
     holding: false,
     surge: 0,
     over: false,
+    paused: false,
     t: 0,
   };
 
-  const down = (e) => { e.preventDefault(); state.holding = true; canvas.setPointerCapture?.(e.pointerId); };
+  const down = (e) => { e.preventDefault(); if (state.paused) return; state.holding = true; canvas.setPointerCapture?.(e.pointerId); };
   const up = (e) => { e.preventDefault(); state.holding = false; };
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointerup", up);
@@ -33,8 +34,8 @@ export function startFight(canvas, { fish, fight, onEnd, onTick }) {
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    state.t += dt;
-    if (!state.over) update(dt);
+    if (!state.paused) state.t += dt;
+    if (!state.over && !state.paused) update(dt);
     draw();
     if (!state.over) raf = requestAnimationFrame(loop);
   }
@@ -142,11 +143,13 @@ export function startFight(canvas, { fish, fight, onEnd, onTick }) {
     ctx.fillText(`Fish energy: ${Math.round(s.stamina * 100)}%`, w - 16, 68);
     ctx.textAlign = "center";
     ctx.fillStyle = "#94a3b8";
-    if (!s.over) ctx.fillText(s.holding ? "Reeling..." : "Press and hold to reel", w / 2, h - 16);
+    if (!s.over) ctx.fillText(s.paused ? "Paused" : s.holding ? "Reeling..." : "Press and hold to reel", w / 2, h - 16);
     ctx.textAlign = "left";
   }
 
   return {
+    pause() { state.paused = true; state.holding = false; },
+    resume() { state.paused = false; last = performance.now(); },
     stop() {
       state.over = true;
       cancelAnimationFrame(raf);
