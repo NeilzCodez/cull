@@ -314,3 +314,43 @@ button.slot { flex-direction: column; gap: 0; line-height: 1.1; }
 button.slot small { font-size: 11px; font-weight: 400; color: var(--muted); }
 .results-fish li.tossed span { text-decoration: line-through; color: var(--danger); }
 .results-fish li em { color: var(--muted); font-style: normal; font-size: 13px; }
+
+/* ---------- v0.5.2: check-in clock bar, warnings, end season ---------- */
+.clockbar {
+  position: sticky; top: 0; z-index: 45;
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 -4px; padding: 8px 12px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  border-radius: 0 0 12px 12px;
+  background: rgba(4, 26, 33, 0.96); border: 1px solid var(--line); border-top: none;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.cb-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cb-time { font-size: 20px; font-weight: 800; line-height: 1.1; }
+.cb-left { font-size: 13px; color: var(--muted); }
+.cb-bag { font-weight: 700; color: var(--accent); white-space: nowrap; }
+.cb-head { min-height: 38px; padding: 6px 14px; font-size: 14px; background: var(--warn); color: #241a00; border-color: var(--warn); }
+.clockbar.warn { border-color: var(--warn); }
+.clockbar.warn .cb-left { color: var(--warn); font-weight: 600; }
+.clockbar.urgent, .clockbar.late { border-color: var(--danger); background: rgba(60, 12, 12, 0.96); }
+.clockbar.urgent .cb-left, .clockbar.late .cb-left { color: var(--danger); font-weight: 700; }
+.clockbar.late { animation: cbpulse 1.2s ease-in-out infinite; }
+.clockbar.late .cb-head, .clockbar.urgent .cb-head { background: var(--danger); border-color: var(--danger); color: #2a0606; }
+@keyframes cbpulse { 50% { box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.35); } }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  top: max(78px, calc(env(safe-area-inset-top) + 70px)); z-index: 85;
+  width: min(520px, calc(100% - 24px)); padding: 12px 16px; border-radius: 12px;
+  background: #3a2d05; border: 2px solid var(--warn); color: var(--text); font-weight: 600; text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.toast[hidden] { display: none; }
+.toast.strong { background: #3a0d0d; border-color: var(--danger); }
+#headin { z-index: 92; }
+#headin p { margin: 0; line-height: 1.45; }
+.end-season[hidden] { display: none; }
+.sticky-row .end-season { font-size: 13px; min-height: 40px; padding: 6px 12px; }
+/* The clock bar replaces the old Time box */
+.hud { grid-template-columns: 1fr; }
+.hud > div:first-child { display: none; }

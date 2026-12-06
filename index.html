@@ -54,6 +54,7 @@
       <div class="sticky-row">
         <span id="loadout-count"></span>
         <button id="btn-start-day" class="primary" disabled>Launch the boat</button>
+        <button id="btn-brief-end" class="ghost danger end-season">End season</button>
       </div>
     </section>
 
@@ -63,6 +64,14 @@
         <h2 id="day-mode"></h2>
         <div id="day-conditions" class="chips"></div>
       </header>
+      <div id="clockbar" class="clockbar" role="status" aria-live="polite">
+        <div class="cb-text">
+          <span id="cb-time" class="cb-time"></span>
+          <span id="cb-left" class="cb-left"></span>
+        </div>
+        <span id="cb-bag" class="cb-bag"></span>
+        <button id="cb-head" class="cb-head" hidden>Head in</button>
+      </div>
       <div class="hud">
         <div><span class="label">Time</span><span id="hud-time"></span><span id="hud-left" class="sub"></span></div>
         <div><span class="label">Bag</span><span id="hud-bag"></span><span id="hud-quota" class="sub"></span></div>
@@ -112,6 +121,7 @@
       <div id="dock-remove" class="shop-list"></div>
       <div class="sticky-row">
         <button id="btn-dock-done" class="primary">Done: on to the briefing</button>
+        <button id="btn-dock-end" class="ghost danger end-season">End season</button>
       </div>
     </section>
 
@@ -123,6 +133,7 @@
       <div class="row">
         <button id="btn-again" class="primary">Next</button>
         <button id="btn-results-modes" class="ghost">Modes</button>
+        <button id="btn-results-end" class="ghost danger end-season">End season</button>
       </div>
     </section>
   </main>
@@ -132,6 +143,17 @@
     <div class="row">
       <button id="btn-tip-ok" class="primary">Got it</button>
       <button id="btn-tip-skip" class="ghost">Skip tutorial</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden role="alert"></div>
+
+  <div id="headin" class="overlay" hidden role="dialog" aria-label="Time to head in">
+    <div class="overlay-card">
+      <h2>Time to head in</h2>
+      <p id="headin-text"></p>
+      <button id="btn-headin-go" class="primary">Head to weigh-in now</button>
+      <button id="btn-headin-stay" class="ghost">Keep fishing</button>
     </div>
   </div>
 

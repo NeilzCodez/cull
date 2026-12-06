@@ -121,6 +121,8 @@ function openBriefing() {
     ? "Your tackle box carries through the season. At every spot you draw 3."
     : "Read the lake, then pick 5 cards for your tackle box. It carries through the whole season. At every spot you draw 3.";
   renderLoadout();
+  resetEndButtons();
+  $("#btn-brief-end").hidden = !season.box; // nothing to end before you've picked your box
   show("loadout");
   if (!season.box) showTip("pick");
   if (rule()) showTip("rules");
@@ -197,6 +199,7 @@ function startDay() {
   talkIdx = 0;
   talkFeed = [];
   talkEst = { leader: null, cut: null };
+  warned = {};
   $("#day-mode").textContent = dayLabel();
   renderChips($("#day-conditions"), cond);
   if (rule()) $("#day-conditions").insertAdjacentHTML("beforeend", `<span class="chip rule">${rule().name}</span>`);
@@ -284,6 +287,7 @@ function render() {
     ? (talkEst.cut ? `Cut ~${talkEst.cut}` : "Cut: no word yet")
     : (talkEst.leader ? `Leader ~${talkEst.leader}` : "Leader: no word yet");
   $("#hud-quota").textContent = `${est}${mine}${exact ? "" : " · ~ = guess"}`;
+  paintClockBar(bag, exact);
   checkDockTalk();
 
   const slots = $("#livewell");
@@ -542,6 +546,59 @@ function showFight() { $("#fight-wrap").hidden = false; $("#hand").hidden = true
 function hideFight() { fight?.stop(); $("#fight-wrap").hidden = true; $("#hand").hidden = false; $("#keep-row").hidden = true; }
 function setMsg(t) { $("#day-msg").textContent = t; }
 
+// ---------- Check-in clock: always on screen, with warnings ----------
+// "Head in by" = the last moment you can leave and still make weigh-in on time.
+let warned = {};
+const headInBy = () => WEIGH_IN - travelMin();
+function paintClockBar(bag, exact) {
+  const bar = $("#clockbar");
+  const left = headInBy() - clock.now;
+  $("#cb-time").textContent = Clock.format(clock.now);
+  let text, level;
+  if (left > 45) { text = `Head in by ${Clock.format(headInBy())} · ${Math.floor(left / 60)}h ${left % 60}m left`; level = "ok"; }
+  else if (left > 20) { text = `Head in by ${Clock.format(headInBy())} · ${left} min left`; level = "warn"; }
+  else if (left > 0) { text = `Head in by ${Clock.format(headInBy())} · only ${left} min left!`; level = "urgent"; }
+  else {
+    const lateBy = clock.now + travelMin() - WEIGH_IN;
+    text = lateBy > 15 ? `Too late: you'll be ${lateBy} min late (DQ for the day)` : lateBy > 0 ? `Head in NOW: ${lateBy} min late = -${lateBy} lb` : "Head in NOW";
+    level = "late";
+  }
+  $("#cb-left").textContent = text;
+  $("#cb-bag").textContent = `${exact ? "" : "~"}${bag} lb`;
+  bar.className = `clockbar ${level}`;
+  const head = $("#cb-head");
+  head.hidden = level === "ok";
+  head.disabled = !!(busy || pending || offer);
+
+  // One-time warnings as the deadline gets close.
+  if (busy) return;
+  if (left <= 45 && !warned.w45) { warned.w45 = true; toast(`45 minutes until you need to head in (by ${Clock.format(headInBy())}).`); }
+  if (left <= 20 && !warned.w20) { warned.w20 = true; toast(`20 minutes left before you have to head in!`, true); }
+  if (left <= 0 && !warned.now && !pending) { warned.now = true; openHeadIn(); }
+}
+
+let toastTimer;
+function toast(text, strong = false) {
+  const t = $("#toast");
+  t.textContent = text;
+  t.className = `toast${strong ? " strong" : ""}`;
+  t.hidden = false;
+  strong ? sound.miss() : sound.card();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 4500);
+}
+
+function openHeadIn() {
+  const lateBy = clock.now + travelMin() - WEIGH_IN;
+  $("#headin-text").textContent = `It's ${Clock.format(clock.now)}. The run back takes ${travelMin()} minutes and weigh-in is at ${Clock.format(WEIGH_IN)}.`
+    + (lateBy > 0 ? ` Leaving now, you'll be ${lateBy} minutes late (minus ${lateBy} lb${lateBy > 15 ? ", and past 15 minutes today's catch won't count" : ""}).` : " Leave now and you'll make it on time.");
+  $("#headin").hidden = false;
+  fight?.pause();
+}
+$("#btn-headin-go").addEventListener("click", () => { $("#headin").hidden = true; weighIn(); });
+$("#btn-headin-stay").addEventListener("click", () => { $("#headin").hidden = true; fight?.resume(); });
+$("#cb-head").addEventListener("click", () => { if (!busy && !pending && !offer) weighIn(); });
+
 // Rumors from the field arrive as your clock passes each check-in time.
 function checkDockTalk() {
   let fresh = false;
@@ -625,11 +682,15 @@ function weighIn() {
     champion: "Season champion!",
   };
   later(res.outcome === "missedCut" ? () => sound.missedQuota() : () => sound.madeIt());
-  $("#results-title").textContent = late.disqualified ? "Disqualified" : titles[res.outcome];
+  $("#results-title").textContent = late.disqualified
+    ? (res.outcome === "nextDay" ? "Disqualified for the day" : res.outcome === "missedCut" ? "Disqualified, and missed the cut" : titles[res.outcome])
+    : titles[res.outcome];
   const lines = [`${st.name}, day ${season.day + 1} of ${st.days}. Checked in at ${Clock.format(clock.now)}.`];
   lines.push(`Your bag: ${livewell.fish.length} fish, ${raw} lb on the official scale${livewell.allWeighed ? "" : ` (your eyeball total was ${livewell.estimatedBag()} lb)`}.`);
   for (const t of judged.tossed) lines.push(`The ${t.fish.weightLb} lb ${t.fish.name.toLowerCase()} (${t.fish.lengthIn} in) didn't count: ${t.why}. Minus 1 lb.`);
-  if (late.late) lines.push(late.disqualified ? `${late.late} minutes late. Past the 15 minute cutoff, so today's bag doesn't count.` : `${late.late} minutes late: minus ${late.penaltyLb} lb.`);
+  if (late.late) lines.push(late.disqualified
+    ? `${late.late} minutes late. Past the 15 minute cutoff, so today's catch doesn't count.${res.outcome === "nextDay" ? " You're still in the tournament, but you'll need a big day tomorrow." : ""}`
+    : `${late.late} minutes late: minus ${late.penaltyLb} lb.`);
   lines.push(`You're ${ordinal(res.place)} of ${res.rows.length}.${res.outcome === "nextDay" ? (st.cut > 1 ? ` The cut line is ${res.rows[st.cut - 1].total} lb so far.` : "") : ""}`);
   if (res.outcome === "madeCut") lines.push(`On to the ${STAGES[season.stage + 1].name}.`);
   if (res.outcome === "missedCut") lines.push(`The cut was ${res.rows[st.cut - 1].total} lb. Your season ends here.`);
@@ -645,6 +706,8 @@ function weighIn() {
   if (season.over) clearSeason(); else saveSeason(season);
   paintContinue();
   $("#btn-again").textContent = season.over ? "New season" : "Head to the dock";
+  $("#btn-results-end").hidden = season.over;
+  resetEndButtons();
   show("results");
   showTip("board");
 }
@@ -679,6 +742,7 @@ function openDock() {
     saveSeason(season);
   }
   renderDock();
+  resetEndButtons();
   show("dock");
   showTip("dock");
 }
@@ -841,6 +905,24 @@ $("#btn-save-quit").addEventListener("click", () => {
   paintContinue();
   show("title");
 });
+// End season from the results, dock or briefing: tap twice to confirm.
+const END_IDS = ["#btn-results-end", "#btn-dock-end", "#btn-brief-end"];
+function resetEndButtons() {
+  for (const id of END_IDS) { const b = $(id); b.textContent = "End season"; b.dataset.armed = ""; }
+}
+for (const id of END_IDS) {
+  $(id).addEventListener("click", () => {
+    const b = $(id);
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to end your season"; return; }
+    clearSeason();
+    season = null;
+    sound.calm();
+    resetEndButtons();
+    paintContinue();
+    show("title");
+  });
+}
+
 $("#btn-end-season").addEventListener("click", () => {
   const b = $("#btn-end-season");
   if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to end your season"; return; }
