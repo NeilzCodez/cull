@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#041a21">
+  <title>Cull prototype: the rod spread</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="spread.css">
+</head>
+<body>
+  <main>
+    <section id="intro" class="screen center">
+      <p class="label">Prototype</p>
+      <h1 class="proto-title">The Rod Spread</h1>
+      <p class="lead intro-text">A test of a new catfish mode. Bait up to 3 rods, cast your spread over a deep hole, and watch the rod tips. When one starts to tap, wait. When it loads up, set the hook.</p>
+      <ul class="intro-list">
+        <li><strong>Too early</strong> (while it's still tapping) and you pull the bait away.</li>
+        <li><strong>Too late</strong> and the fish drops it.</li>
+        <li><strong>Circle hooks:</strong> don't swing. When the rod loads, just start reeling. It's a little more forgiving.</li>
+        <li>Some taps are <strong>bait thieves</strong> that never load. Small fish steal bait.</li>
+        <li>You keep your <strong>best 3 fish</strong>. Fish until noon, or reel up whenever you like.</li>
+      </ul>
+      <button id="btn-start" class="primary">Set up my spread</button>
+      <p class="sub"><a href="../../">Back to the real game</a></p>
+    </section>
+
+    <section id="spread" class="screen" hidden>
+      <div class="proto-bar">
+        <div><span id="clock" class="p-clock">6:00 AM</span><span id="clock-sub" class="sub">Fishing until noon</span></div>
+        <span id="bag" class="p-bag">0 lb</span>
+      </div>
+      <div class="scene-wrap">
+        <canvas id="scene" class="scene"></canvas>
+        <div id="banner" class="banner" hidden></div>
+      </div>
+      <div id="rods" class="rods"></div>
+      <div class="row">
+        <button id="btn-ff" class="ghost">Fast forward</button>
+        <button id="btn-reelup" class="ghost">Reel up and finish</button>
+      </div>
+      <p id="log" class="msg"></p>
+    </section>
+
+    <section id="summary" class="screen center" hidden>
+      <h2 id="sum-title" class="results-title">Morning's over</h2>
+      <div id="sum-body" class="results-body"></div>
+      <ul id="sum-fish" class="results-fish"></ul>
+      <div class="row">
+        <button id="btn-again" class="primary">Try again</button>
+      </div>
+      <p class="sub">Tell Claude what felt good and what didn't.</p>
+    </section>
+  </main>
+
+  <div id="bait-pick" class="overlay" hidden>
+    <div class="overlay-card">
+      <h2 id="bait-title">Bait rod 1</h2>
+      <div id="bait-list" class="bait-list"></div>
+      <button id="bait-cancel" class="ghost">Cancel</button>
+    </div>
+  </div>
+
+  <div class="sound-ctl">
+    <button id="btn-sound" class="sound-toggle">Sound</button>
+    <input id="vol" type="range" min="0" max="100" step="1" aria-label="Volume">
+  </div>
+  <script type="module" src="spread.js"></script>
+</body>
+</html>

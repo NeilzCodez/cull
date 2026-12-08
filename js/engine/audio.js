@@ -147,6 +147,9 @@ export const sound = {
   cull() { if (ctx) { plop(0.5); later(0.1, () => splash(0.3)); } },
   weigh() { if (ctx) { tone(1320, 0.08, 0.25, "sine"); later(0.12, () => tone(1760, 0.12, 0.25, "sine")); } },
   card() { if (ctx) tone(880, 0.12, 0.18, "triangle"); },
+  // Rod bell: a catfish rod tip twitching. Pitch differs per rod so you can tell them apart.
+  bell(i = 0) { if (ctx) { const f = [2350, 2700, 3100][i % 3]; tone(f, 0.25, 0.16, "sine"); later(0.04, () => tone(f * 1.5, 0.18, 0.08, "sine")); } },
+  load() { if (ctx) { thunk(0.7); swish(0.3, 400, 1600, 0.25); } },
   offer() { if (ctx) arpeggio([523, 659, 784], 0.07, 0.22); },
   motor() { if (ctx) { const n = noiseSource(); const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 220; const g = env(0.35, 0.15, 1.3); n.connect(f).connect(g).connect(fxBus); n.start(); n.stop(ctx.currentTime + 1.6); } },
   madeIt() { if (ctx) arpeggio([392, 494, 587, 784, 988], 0.12, 0.4); },
