@@ -6,6 +6,7 @@ export const UPGRADES = {
   bag: { name: "Bigger Tackle Bag", price: 300, text: "Draw 4 cards at every spot instead of 3." },
   drag: { name: "Heavy-Duty Drag", price: 200, text: "Line tension builds 20% slower in fights." },
   scale: { name: "Digital Scale", price: 100, text: "Weighing a fish takes no time." },
+  rods: { name: "Extra Rod Holder", price: 250, text: "Fish 4 rods in your spread instead of 3.", modes: ["catfish"] },
 };
 
 export const TRAVEL_WITH_TROLLING = 12;

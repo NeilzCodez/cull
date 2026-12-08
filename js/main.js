@@ -5,8 +5,9 @@ import { Clock } from "./engine/clock.js";
 import { Livewell } from "./engine/livewell.js";
 import { TackleBox, shuffle } from "./engine/deck.js";
 import { rollConditions, conditionTags, describeConditions } from "./engine/conditions.js";
-import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost, baitUsed, catchBait, CATCH_BAIT_MINUTES, WEIGH_MINUTES } from "./engine/fishing.js";
+import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost, baitUsed, catchBait, CATCH_BAIT_MINUTES, WEIGH_MINUTES, rollWildcards } from "./engine/fishing.js";
 import { startFight } from "./engine/fight.js";
+import { createSpread } from "./engine/spread.js";
 import { loadSave, writeSave } from "./engine/save.js";
 import { sound } from "./engine/audio.js";
 import { STAGES, PLAYER, DOCK_TALK_TIMES, newSeason, simulateField, dockTalk, finishDay, advance, morningRestock, saveSeason, loadSeason, clearSeason, anglerById, styleLabel } from "./engine/season.js";
@@ -185,6 +186,7 @@ $("#btn-start-day").addEventListener("click", startDay);
 // ---------- Tournament day ----------
 let clock, livewell, box, spot, hand, boosts, caughtHere, pending, fight, busy, offer, culling;
 let field, talkIdx, talkFeed, talkEst;
+let spread = null; // catfish: the live rod spread
 
 function startDay() {
   clock = new Clock({ start: START, weighIn: WEIGH_IN });
@@ -195,7 +197,12 @@ function startDay() {
   box.uses = season.box.uses; // shared: the season keeps what you use and add
   box.box = season.box.box;
   saveSeason(season);
+  rollWildcards(CARDS); // today the fish either love the Doctored Chicken or ignore it (rivals too)
   field = simulateField(season, mode, cond);
+  spread?.stop();
+  spread = mode.spread ? makeSpread() : null;
+  $("#spread-wrap").hidden = !spread;
+  if (!spread) $("#fight-wrap").before($("#hand")); // bass: the hand lives in its usual place
   talkIdx = 0;
   talkFeed = [];
   talkEst = { leader: null, cut: null };
@@ -207,9 +214,117 @@ function startDay() {
   $("#dock-talk").innerHTML = "";
   show("day");
   newSpot(true);
-  showTip("hand");
+  if (spread) showTip("spread"); else showTip("hand");
   if (mode.canCatchBait) showTip("catch");
 }
+
+// ---------- Catfish: the rod spread ----------
+function makeSpread() {
+  return createSpread({
+    canvas: $("#spread-canvas"),
+    rodCount: has("rods") ? 4 : 3,
+    hooks: {
+      sound,
+      cardOf: (id) => CARDS[id],
+      circle: () => boosts.hookup > 0, // Circle Hooks rigged at this spot
+      biteChance: (id) => biteChance({ card: CARDS[id], mode, spot, tags: conditionTags(cond, clock.period), boosts, caughtHere }),
+      daylight: () => Math.min(1, (clock.now - START) / 120),
+      minute: () => {
+        clock.spend(1);
+        paintClockBar(livewell.estimatedBag(), livewell.allWeighed);
+        checkDockTalk();
+        return $("#headin").hidden; // the head-in prompt stops the clock
+      },
+      changed: renderRods,
+      event: (text) => setMsg(text),
+      fishOn: (rod) => hookedOnRod(rod),
+    },
+  });
+}
+
+function renderRods() {
+  if (!spread) return;
+  const wrap = $("#rods");
+  wrap.innerHTML = "";
+  const circle = boosts.hookup > 0;
+  for (const r of spread.rods) {
+    const c = r.bait ? CARDS[r.bait] : null;
+    const el = document.createElement("div");
+    const isTarget = spread.target === r.i && (r.phase === "empty" || r.phase === "idle");
+    el.className = `rod-card ${r.phase}${isTarget ? " target" : ""}`;
+    const action = {
+      empty: isTarget ? "Pick a bait below" : "Bait it",
+      idle: "Fishing...",
+      taps: "Wait for it...",
+      load: circle ? "REEL!" : "SET THE HOOK!",
+      fight: "Fish on",
+      cooldown: "...",
+    }[r.phase];
+    el.innerHTML = `
+      <div class="rod-top"><strong>Rod ${r.i + 1}</strong><span class="hook-tag">${circle ? "Circle" : "J hook"}</span></div>
+      <span class="rod-bait">${c ? c.name : "No bait"}</span>
+      <button class="rod-action" data-i="${r.i}">${action}</button>
+      ${r.phase === "idle" ? `<button class="rod-swap ghost" data-i="${r.i}">Rebait</button>` : ""}
+      <span class="rod-msg">${r.msg}</span>`;
+    wrap.appendChild(el);
+  }
+  for (const b of wrap.querySelectorAll(".rod-action")) {
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      const r = spread.rods[+b.dataset.i];
+      if (busy || pending || offer || paused) return;
+      if (r.phase === "empty") { spread.setTarget(r.i); setMsg(`Rod ${r.i + 1}: tap a bait below.`); return; }
+      spread.tap(r.i);
+    });
+  }
+  for (const b of wrap.querySelectorAll(".rod-swap")) {
+    b.addEventListener("click", () => { spread.setTarget(+b.dataset.i); setMsg(`Rod ${+b.dataset.i + 1}: tap a bait below to swap it.`); });
+  }
+  const ff = $("#btn-ff");
+  ff.textContent = spread.ff ? "Normal speed" : "Fast forward";
+  ff.disabled = !spread.anyBaited();
+  $("#spread-status").textContent = spread.tense() ? "Something's on..." : spread.anyBaited() ? (spread.ff ? "Fast forward" : "Rods are fishing. The clock is running.") : "Bait a rod to start fishing. The clock waits until you do.";
+}
+
+// Put a bait card on a rod: the picked rod, else the first empty one.
+function baitRod(id) {
+  const c = CARDS[id];
+  let i = spread.target;
+  const r = spread.rods[i];
+  if (!r || !(r.phase === "empty" || r.phase === "idle")) i = spread.rods.findIndex((x) => x.phase === "empty");
+  if (i < 0) { setMsg("All your rods are fishing. Tap Rebait on a rod to swap its bait."); return; }
+  if (box.usesLeft(id) <= 0) return;
+  box.spend(id);
+  const old = spread.bait(i, id);
+  if (old) box.uses[old] = (box.uses[old] || 0) + 1; // the bait you took off goes back in the bucket
+  clock.spend(1);
+  sound.cast();
+  setMsg(`Rod ${i + 1}: ${c.name} on the bottom.${c.wildcard ? " Let's see if they're in the mood." : ""}`);
+  const next = spread.rods.findIndex((x) => x.phase === "empty");
+  spread.setTarget(next >= 0 ? next : i);
+  render();
+  resumeSpread();
+}
+
+function hookedOnRod(rod) {
+  const c = CARDS[rod.bait];
+  const fish = rollFish(mode, c, boosts);
+  if (has("drag")) fish.fight.tension *= 0.8;
+  busy = true;
+  spread.stop();
+  sound.bite();
+  sound.fight();
+  setMsg(`Rod ${rod.i + 1}: fish on!${c.wildcard ? " The Kool-Aid chicken strikes again." : ""}`);
+  render();
+  showTip("bite", () => beginFight(fish, rod));
+}
+
+function resumeSpread() {
+  if (!spread || $("#screen-day").hidden) return;
+  if (busy || pending || paused || !$("#headin").hidden || !$("#pause").hidden) return;
+  spread.start();
+}
+$("#btn-ff").addEventListener("click", () => { spread?.toggleFF(); });
 
 function spotFor() {
   let r = Math.random();
@@ -218,6 +333,7 @@ function spotFor() {
 }
 
 function newSpot(first = false, chosen = null) {
+  if (spread) reelUp();
   if (!first) { clock.spend(travelMin()); sound.motor(); }
   spot = chosen || spotFor();
   hand = box.draw(has("bag") ? 4 : 3);
@@ -233,7 +349,14 @@ function newSpot(first = false, chosen = null) {
   setMsg(offer ? `${arrive} Pick a card for your tackle box, or skip.` : arrive);
   if (offer) { setTimeout(() => sound.offer(), 900); showTip("offer"); }
   window.scrollTo({ top: 0, behavior: "smooth" }); // new spot: back to the top so the offer and hand are in view
+  if (spread) spread.setTarget(0);
   render();
+}
+
+// Reel in the spread: baits still on the hook go back in the bucket.
+function reelUp() {
+  spread.stop();
+  for (const id of spread.clear()) box.uses[id] = (box.uses[id] || 0) + 1;
 }
 
 // Every move offers 2 choices: a new card from your mode's pool, or a refill for a bait you're low on.
@@ -345,6 +468,12 @@ function render() {
     el.addEventListener("click", () => play(id));
     handEl.appendChild(el);
   }
+  if (spread) {
+    // Catfish: the hand sits under the rods; tapping a bait puts it on a rod.
+    $("#spread-hand").appendChild(handEl);
+    handEl.hidden = false;
+    renderRods();
+  }
 
   const catchBtn = $("#btn-catch-bait");
   catchBtn.hidden = !mode.canCatchBait;
@@ -410,6 +539,7 @@ let cullOnly = null; // when set, only these fish can be culled (a "one over" sw
 
 function play(id) {
   const c = CARDS[id];
+  if (spread && c.kind === "bait") return baitRod(id);
   if (c.kind === "boost") {
     sound.card();
     clock.spend(c.minutes);
@@ -453,7 +583,7 @@ function play(id) {
   showTip("bite", () => beginFight(fish));
 }
 
-function beginFight(fish) {
+function beginFight(fish, rod = null) {
   showFight();
   fight = startFight($("#fight-canvas"), {
     fish,
@@ -466,6 +596,7 @@ function beginFight(fish) {
       else sound.spooled();
       clock.spend(mode.tempo === "slow" ? 8 : 2);
       busy = false;
+      if (rod) spread.empty(rod, result === "landed" ? "" : "the fish took your rig");
       if (result === "landed") {
         pending = fish;
         setMsg(`Landed a ${fish.name}. Looks like about ${fish.estLb} lb and ${fish.estLen} in.${lengthHint(fish)} Keep it, weigh it, or release it?`);
@@ -542,8 +673,19 @@ function weighPending() {
   render();
 }
 
-function showFight() { $("#fight-wrap").hidden = false; $("#hand").hidden = true; }
-function hideFight() { fight?.stop(); $("#fight-wrap").hidden = true; $("#hand").hidden = false; $("#keep-row").hidden = true; }
+function showFight() {
+  spread?.stop();
+  $("#fight-wrap").hidden = false;
+  $("#hand").hidden = true;
+  if (spread) $("#spread-wrap").hidden = true;
+}
+function hideFight() {
+  fight?.stop();
+  $("#fight-wrap").hidden = true;
+  $("#keep-row").hidden = true;
+  $("#hand").hidden = false;
+  if (spread) { $("#spread-wrap").hidden = false; renderRods(); setTimeout(resumeSpread, 50); }
+}
 function setMsg(t) { $("#day-msg").textContent = t; }
 
 // ---------- Check-in clock: always on screen, with warnings ----------
@@ -594,9 +736,10 @@ function openHeadIn() {
     + (lateBy > 0 ? ` Leaving now, you'll be ${lateBy} minutes late (minus ${lateBy} lb${lateBy > 15 ? ", and past 15 minutes today's catch won't count" : ""}).` : " Leave now and you'll make it on time.");
   $("#headin").hidden = false;
   fight?.pause();
+  spread?.stop();
 }
 $("#btn-headin-go").addEventListener("click", () => { $("#headin").hidden = true; weighIn(); });
-$("#btn-headin-stay").addEventListener("click", () => { $("#headin").hidden = true; fight?.resume(); });
+$("#btn-headin-stay").addEventListener("click", () => { $("#headin").hidden = true; fight?.resume(); resumeSpread(); });
 $("#cb-head").addEventListener("click", () => { if (!busy && !pending && !offer) weighIn(); });
 
 // Rumors from the field arrive as your clock passes each check-in time.
@@ -647,6 +790,7 @@ function showSonar() {
   el.scrollIntoView({ behavior: "smooth", block: "center" }); // on a phone it can be off screen
 }
 $("#btn-catch-bait").addEventListener("click", () => {
+  spread?.stop();
   clock.spend(CATCH_BAIT_MINUTES);
   const res = catchBait(spot);
   for (const [id, n] of res.gains) {
@@ -656,11 +800,13 @@ $("#btn-catch-bait").addEventListener("click", () => {
   const got = res.gains.map(([id, n]) => `+${n} ${CARDS[id].name}`).join(", ");
   setMsg(got ? `${res.text} ${got}.` : res.text);
   render();
+  resumeSpread();
 });
 $("#btn-weigh").addEventListener("click", weighIn);
 
 // ---------- Weigh-in ----------
 function weighIn() {
+  if (spread) reelUp();
   clock.spend(travelMin());
   const late = clock.lateResult();
   const raw = livewell.bagWeight();
@@ -763,6 +909,7 @@ function renderDock() {
   const up = $("#dock-upgrades");
   up.innerHTML = "";
   for (const [id, u] of Object.entries(UPGRADES)) {
+    if (u.modes && !u.modes.includes(mode.id)) continue;
     const owned = has(id);
     const b = document.createElement("button");
     b.className = "card shop-card" + (owned ? " selected" : "");
@@ -831,6 +978,7 @@ $("#btn-results-modes").addEventListener("click", () => { renderModes(); show("m
 const TIPS = {
   pick: ["Build your tackle box", "The chips up top are today's conditions. Each card says where it fishes best, and conditions make cards stronger or weaker. Pick 5. They're your tackle box for the whole season."],
   hand: ["Fishing a spot", "You draw 3 cards at each spot. Tap a card to fish it. Every card costs clock time, and weigh-in is at 3:00. The Read on each card (Strong, Fair, Poor) tells you how well it fits this spot right now."],
+  spread: ["The rod spread", "Catfish anglers fish several rods at once. Tap a rod, then a bait card to put it on that rod. The clock only runs once a rod is baited. When a rod starts tapping (listen for the bell), wait. When it loads up, hit SET THE HOOK fast. Too early pulls the bait away, too late and he drops it."],
   catch: ["Bait runs out", "Catfish bait gets used up when a fish takes it or it washes off. Use Catch bait to throw a cast net, or a sabiki rig over deep holes."],
   bite: ["Fish on!", "Press and hold on the water to reel. Watch the tension meter on the left. If it hits the red, the line snaps. Let go to ease off, but the fish takes line back while you do."],
   landed: ["Keep, weigh or release", "Weights are your guess (the ~ number) until you weigh the fish. Weighing costs a minute. Your livewell holds 5 bass, or 3 catfish, like real catfish tournaments."],
@@ -883,6 +1031,7 @@ function openPause() {
   if (paused) return;
   paused = true;
   fight?.pause();
+  spread?.stop();
   $("#btn-end-season").textContent = "End season";
   $("#btn-end-season").dataset.armed = "";
   $("#pause").hidden = false;
@@ -891,6 +1040,7 @@ function closePause() {
   paused = false;
   $("#pause").hidden = true;
   fight?.resume();
+  resumeSpread();
 }
 function autoPause() {
   if (!$("#screen-day").hidden && !paused) openPause();

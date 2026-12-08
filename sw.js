@@ -28,6 +28,7 @@ const FILES = [
   "js/engine/audio.js",
   "js/engine/fieldsim.js",
   "js/engine/season.js",
+  "js/engine/spread.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/apple-touch-icon.png",

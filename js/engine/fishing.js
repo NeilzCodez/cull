@@ -7,7 +7,7 @@ const GOOD = 1.35, BAD = 0.65, OFF_SPOT = 0.55, SPOOK = 0.8;
 
 // Chance a single cast or wait draws a bite.
 export function biteChance({ card, mode, spot, tags, boosts, caughtHere }) {
-  let p = BASE_BITE[mode.tempo] * card.bite;
+  let p = BASE_BITE[mode.tempo] * card.bite * (card.wildcard ? (card.todayMult ?? 1) : 1);
   if (!card.spots.includes(spot)) p *= OFF_SPOT;
   for (const t of card.good) if (tags.has(t)) p *= GOOD;
   for (const t of card.bad) if (tags.has(t)) p *= BAD;
@@ -42,8 +42,17 @@ export function rollFish(mode, card, boosts) {
   }
   const sp = SPECIES[id];
   const size = card.size * boosts.size;
-  const roll = Math.pow(Math.random(), 2.2 / size); // bigger size skew = bigger fish
-  const weightLb = Math.round((sp.minLb + roll * (sp.maxLb - sp.minLb)) * 100) / 100;
+  let weightLb, roll;
+  if (sp.median) {
+    // Log-normal: most fish near the median, a rare trophy tail. Big-fish baits push the median up.
+    const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    weightLb = Math.min(sp.maxLb, Math.max(sp.minLb, sp.median * size * Math.exp(sp.sigma * g)));
+    roll = (weightLb - sp.minLb) / (sp.maxLb - sp.minLb);
+  } else {
+    roll = Math.pow(Math.random(), 2.2 / size); // bigger size skew = bigger fish
+    weightLb = sp.minLb + roll * (sp.maxLb - sp.minLb);
+  }
+  weightLb = Math.round(weightLb * 100) / 100;
   const scale = 0.75 + 0.5 * roll; // bigger fish of a species pull harder and last longer
   const fight = {
     ...sp.fight,
@@ -68,6 +77,11 @@ export function eyeballLength(lengthIn) {
 }
 
 export const WEIGH_MINUTES = 1;
+
+// Wild card baits (Doctored Chicken): roll once a day whether the fish love it or ignore it.
+export function rollWildcards(cards) {
+  for (const c of Object.values(cards)) if (c.wildcard) c.todayMult = Math.random() < 0.5 ? 1.9 : 0.35;
+}
 
 export function freshBoosts() {
   return { bite: 1, size: 1, hookup: 0 };

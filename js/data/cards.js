@@ -36,6 +36,9 @@ export const CARDS = {
   cutSkipjack: { name: "Cut Skipjack", kind: "bait", uses: 5, washOff: 0.15, minutes: 15, bite: 0.9, size: 1.45, hookup: 0.85, spots: ["deepHoles"], good: [], bad: [], targets: { blueCat: 5 }, where: "Blue cats, channels", text: "Oily scent trail. Best trophy blue bait." },
   shinersCat:  { name: "Live Shiners", kind: "bait", live: true, uses: 6, washOff: 0.2, minutes: 15, bite: 0.7, size: 1.35, hookup: 0.85, spots: ALL, good: [], bad: [], targets: { flathead: 3, blueCat: 2 }, where: "Flatheads and blues", text: "Live bait trophy chance." },
   bluegill:    { name: "Live Bluegill", kind: "bait", live: true, uses: 4, washOff: 0.15, minutes: 20, bite: 0.5, size: 1.7, hookup: 0.85, spots: ["shallowCover", "deepHoles"], good: [], bad: [], targets: { flathead: 6 }, where: "Flatheads in heavy cover", text: "Rare monster flatheads, slowest bite." },
+  chicken:     { name: "Chicken Breast", kind: "bait", uses: 8, washOff: 0.05, minutes: 8, bite: 1.0, size: 0.75, hookup: 0.9, spots: ["deepHoles", "openWater"], good: [], bad: [], targets: { channelCat: 5 }, where: "Channel cats", text: "Cheap, tough chunks that stay on the hook." },
+  // Meme bait: chicken soaked in Jello or grape Kool-Aid with garlic. Each day the fish love it or ignore it.
+  doctored:    { name: "Doctored Chicken", kind: "bait", wildcard: true, uses: 6, washOff: 0.1, minutes: 8, bite: 1.0, size: 0.8, hookup: 0.85, spots: ["deepHoles", "openWater"], good: [], bad: [], targets: { channelCat: 5 }, where: "Channel cats, on the right day", text: "Grandpa's secret recipe. Results may vary." },
   chum:        { name: "Chum the Hole", kind: "boost", minutes: 10, boost: { bite: 1.5 }, spots: ["deepHoles"], where: "Any deep hole", text: "Better bite odds here until you move." },
   santee:      { name: "Santee Rig Drift", kind: "boost", minutes: 6, boost: { bite: 1.3, size: 0.85 }, spots: ["openWater"], where: "Flats, channel edges", text: "More bites here, smaller average fish." },
   circleHooks: { name: "Circle Hooks", kind: "boost", minutes: 0, boost: { hookup: 0.1 }, spots: ALL, where: "Any bait", text: "Fewer lost fish on the hookset here." },
@@ -43,7 +46,7 @@ export const CARDS = {
 
 export const POOLS = {
   bass: ["worm", "frog", "buzzbait", "spinnerbait", "bladedJig", "crankbait", "jerkbait", "jig", "swimbait", "dropShot", "ned", "shinersBass"],
-  catfish: ["livers", "hotdogs", "crawlers", "shrimp", "stink", "cutShad", "cutSkipjack", "shinersCat", "bluegill", "chum", "santee", "circleHooks"],
+  catfish: ["livers", "hotdogs", "chicken", "doctored", "crawlers", "shrimp", "stink", "cutShad", "cutSkipjack", "shinersCat", "bluegill", "chum", "santee", "circleHooks"],
 };
 
 export const SPOT_NAMES = {
