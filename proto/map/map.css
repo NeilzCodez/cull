@@ -1,0 +1,44 @@
+.proto-title { font-size: clamp(36px, 9vw, 64px); margin: 0; color: var(--accent); }
+.intro-text { max-width: 560px; }
+.intro-list { text-align: left; max-width: 560px; line-height: 1.5; padding-left: 20px; }
+.intro-list li { margin: 4px 0; }
+#intro a { color: var(--accent); }
+.sonar-opt { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; }
+
+.proto-bar {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; background: rgba(4, 26, 33, 0.96); border: 1px solid var(--line); border-top: none; border-radius: 0 0 12px 12px;
+}
+.proto-bar > div { display: flex; flex-direction: column; }
+.bar-right { align-items: flex-end; }
+.p-clock { font-size: 22px; font-weight: 800; }
+.p-bag { font-weight: 700; color: var(--accent); }
+.proto-bar.warn .p-clock, .proto-bar.warn #home { color: var(--warn); }
+.proto-bar.late .p-clock, .proto-bar.late #home { color: var(--danger); }
+
+.map-wrap { border-radius: 14px; border: 1px solid var(--line); overflow: hidden; background: #2b3a22; }
+.map { width: 100%; height: auto; display: block; }
+.map .node { cursor: pointer; }
+.map .node text { pointer-events: none; }
+.map .pick circle.ring { animation: pickpulse 1s ease-in-out infinite; }
+@keyframes pickpulse { 50% { stroke-width: 6; opacity: 0.55; } }
+
+.panel {
+  position: sticky; bottom: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; background: rgba(10, 42, 51, 0.97); border: 1px solid var(--line); border-radius: 14px;
+}
+.panel .label, .panel .lead { margin: 0; }
+.panel .row { flex-wrap: wrap; }
+.panel .row button { flex: 1 1 140px; }
+.well { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.well li { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.well li.big { color: var(--accent); border-color: var(--accent); }
+
+.ev-choices { display: flex; flex-direction: column; gap: 8px; }
+.ev-choices button { text-align: left; }
+.ev-choices em { display: block; font-style: normal; font-size: 13px; color: var(--muted); font-weight: 400; }
+
+@media (max-width: 600px) {
+  .panel { padding: 10px; }
+  .panel .row button { flex: 1 1 120px; min-height: 44px; }
+}

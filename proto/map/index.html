@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#041a21">
+  <title>Cull prototype: the lake map</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="map.css">
+</head>
+<body>
+  <main>
+    <section id="intro" class="screen center">
+      <p class="label">Prototype</p>
+      <h1 class="proto-title">The Lake Map</h1>
+      <p class="lead intro-text">A test of route planning. The lake fans out from the ramp in three routes. Pick your first stop to commit to a route, then work your way out.</p>
+      <ul class="intro-list">
+        <li><strong>Solid lines</strong> run forward to the next stop. You can't double back.</li>
+        <li><strong>Dashed lines are tributaries:</strong> creek cuts over to the next route when your spot dies. They cost more time.</li>
+        <li><strong>Better water is farther out,</strong> but so is the run home. Weigh-in is at 3:00 PM. Be late and your bag doesn't count.</li>
+        <li>Watch for the <strong>Honey Hole</strong>, the <strong>Marina</strong>, and things that happen along the way.</li>
+        <li>Fishing here is simple on purpose. Tap <strong>Make a cast</strong> and see what bites. The real game uses your cards.</li>
+      </ul>
+      <label class="sonar-opt"><input id="opt-sonar" type="checkbox"> Start with Sonar (see how good spots are 2 rows ahead)</label>
+      <button id="btn-start" class="primary">Launch the boat</button>
+      <p class="sub"><a href="../../">Back to the real game</a></p>
+    </section>
+
+    <section id="lake" class="screen" hidden>
+      <div class="proto-bar">
+        <div><span id="clock" class="p-clock">6:00 AM</span><span id="clock-sub" class="sub">Weigh-in 3:00</span></div>
+        <div class="bar-right"><span id="bag" class="p-bag">0 lb</span><span id="home" class="sub">Home 0m</span></div>
+      </div>
+      <div class="map-wrap"><svg id="map" class="map" viewBox="0 0 360 840" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div id="panel" class="panel">
+        <p id="where" class="label">Launch ramp</p>
+        <p id="msg" class="lead">Pick your first stop. That's your route for the morning.</p>
+        <div id="actions" class="row"></div>
+        <ul id="well" class="well"></ul>
+      </div>
+    </section>
+
+    <section id="summary" class="screen center" hidden>
+      <h2 id="sum-title" class="results-title">Weigh-in</h2>
+      <div id="sum-body" class="results-body"></div>
+      <ul id="sum-fish" class="results-fish"></ul>
+      <div class="row">
+        <button id="btn-again" class="primary">New lake</button>
+      </div>
+      <p class="sub">Tell Claude what felt good and what didn't.</p>
+    </section>
+  </main>
+
+  <div id="event" class="overlay" hidden>
+    <div class="overlay-card">
+      <h2 id="ev-title">Event</h2>
+      <p id="ev-text" class="lead"></p>
+      <div id="ev-choices" class="ev-choices"></div>
+    </div>
+  </div>
+
+  <script type="module" src="map.js"></script>
+</body>
+</html>
