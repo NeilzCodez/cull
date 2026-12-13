@@ -186,7 +186,8 @@ $("#btn-start-day").addEventListener("click", startDay);
 // ---------- Tournament day ----------
 let clock, livewell, box, spot, hand, boosts, caughtHere, pending, fight, busy, offer, culling;
 let field, talkIdx, talkFeed, talkEst;
-let spread = null; // catfish: the live rod spread
+let spread = null;
+let lastCastOff = false; // a bait flew off on the last cast // catfish: the live rod spread
 
 function startDay() {
   clock = new Clock({ start: START, weighIn: WEIGH_IN });
@@ -295,10 +296,21 @@ function baitRod(id) {
   if (i < 0) { setMsg("All your rods are fishing. Tap Rebait on a rod to swap its bait."); return; }
   if (box.usesLeft(id) <= 0) return;
   box.spend(id);
-  const old = spread.bait(i, id);
-  if (old) box.uses[old] = (box.uses[old] || 0) + 1; // the bait you took off goes back in the bucket
+  const old = spread.rods[i].bait;
   clock.spend(1);
   sound.cast();
+  // Soft baits sometimes fly off on the cast. Never twice in a row, so it stings without piling up.
+  if (!lastCastOff && Math.random() < (c.castOff || 0)) {
+    lastCastOff = true;
+    sound.miss();
+    setMsg(`Rod ${i + 1}: the ${c.name.toLowerCase()} went flying on the cast. That one's gone.${old ? " Your old bait is still on." : " Bait it again."}`);
+    render();
+    resumeSpread();
+    return;
+  }
+  lastCastOff = false;
+  spread.bait(i, id);
+  if (old) box.uses[old] = (box.uses[old] || 0) + 1; // the bait you took off goes back in the bucket
   setMsg(`Rod ${i + 1}: ${c.name} on the bottom.${c.wildcard ? " Let's see if they're in the mood." : ""}`);
   const next = spread.rods.findIndex((x) => x.phase === "empty");
   spread.setTarget(next >= 0 ? next : i);
