@@ -8,6 +8,7 @@ import { rollConditions, conditionTags, describeConditions } from "./engine/cond
 import { biteChance, BASE_BITE, playCard, hookset, rollFish, freshBoosts, applyBoost, baitUsed, catchBait, CATCH_BAIT_MINUTES, WEIGH_MINUTES, rollWildcards } from "./engine/fishing.js";
 import { startFight } from "./engine/fight.js";
 import { createSpread } from "./engine/spread.js";
+import { makeLake, mapOptions, revealAhead, drawLake, nodeName, runHome, LANES } from "./engine/lakemap.js";
 import { loadSave, writeSave } from "./engine/save.js";
 import { sound } from "./engine/audio.js";
 import { STAGES, PLAYER, DOCK_TALK_TIMES, newSeason, simulateField, dockTalk, finishDay, advance, morningRestock, saveSeason, loadSeason, clearSeason, anglerById, styleLabel } from "./engine/season.js";
@@ -94,7 +95,8 @@ function startSeason(m) {
 
 const stage = () => STAGES[season.stage];
 const has = (u) => !!season?.upgrades?.includes(u);
-const travelMin = () => (has("trolling") ? TRAVEL_WITH_TROLLING : mode.travelMinutes);
+// The run home grows the farther out on the lake you are (10 min from row 1, up to 30 from row 5).
+const travelMin = () => (trip?.pos ? runHome(lake.nodes[trip.pos].row) : 0);
 const weighMin = () => (has("scale") ? 0 : WEIGH_MINUTES);
 const money = (n) => `$${Math.round(n).toLocaleString()}`;
 const dayLabel = () => `${stage().name} · Day ${season.day + 1} of ${stage().days}`;
@@ -187,7 +189,8 @@ $("#btn-start-day").addEventListener("click", startDay);
 let clock, livewell, box, spot, hand, boosts, caughtHere, pending, fight, busy, offer, culling;
 let field, talkIdx, talkFeed, talkEst;
 let spread = null;
-let lastCastOff = false; // a bait flew off on the last cast // catfish: the live rod spread
+let lastCastOff = false; // a bait flew off on the last cast
+let lake, trip, dayMods, atMarina = false; // the day's lake map and your route on it
 
 function startDay() {
   clock = new Clock({ start: START, weighIn: WEIGH_IN });
@@ -213,10 +216,16 @@ function startDay() {
   if (rule()) $("#day-conditions").insertAdjacentHTML("beforeend", `<span class="chip rule">${rule().name}</span>`);
   $("#dock-talk").hidden = true;
   $("#dock-talk").innerHTML = "";
+  lake = makeLake(mode);
+  trip = { pos: null, visited: new Set(), latUsed: new Set(), path: [], revealed: new Set(), prop: false, trolling: has("trolling") };
+  dayMods = { storm: false };
+  if (has("sonar")) revealAhead(lake, trip, 0, 2);
+  atMarina = false;
+  spot = null; hand = []; boosts = freshBoosts(); caughtHere = 0; pending = null; offer = null; busy = false; culling = false;
   show("day");
-  newSpot(true);
-  if (spread) showTip("spread"); else showTip("hand");
-  if (mode.canCatchBait) showTip("catch");
+  render();
+  openMap();
+  showTip("map");
 }
 
 // ---------- Catfish: the rod spread ----------
@@ -344,25 +353,36 @@ function spotFor() {
   return "deepHoles";
 }
 
-function newSpot(first = false, chosen = null) {
+function newSpot(first, n, o) {
   if (spread) reelUp();
-  if (!first) { clock.spend(travelMin()); sound.motor(); }
-  spot = chosen || spotFor();
+  clock.spend(o.min);
+  if (!first) sound.motor();
+  spot = n.spot;
+  atMarina = n.kind === "marina";
   hand = box.draw(has("bag") ? 4 : 3);
   $("#sonar").hidden = true;
   boosts = freshBoosts();
+  // Better water farther out: star rating and row both raise the bite. Honey Holes grow bigger fish.
+  boosts.bite *= 0.8 + 0.1 * Math.min(n.q, 4) + 0.03 * n.row;
+  if (n.kind === "honey") boosts.size *= 1.25;
+  if (dayMods.storm) boosts.bite *= 0.88;
   caughtHere = 0;
   pending = null;
   culling = false;
   busy = false;
-  offer = first ? null : buildOffer();
+  offer = first || atMarina ? null : buildOffer();
   hideFight();
-  const arrive = first ? `Boats away. First stop: ${SPOT_NAMES[spot]}.` : `Ran ${travelMin()} minutes to ${SPOT_NAMES[spot]}.`;
+  const name = nodeName(n);
+  const arrive = first ? `Boats away. First stop: ${name}, ${LANES[n.lane]}.` : `Ran ${o.min} minutes to ${name}${o.kind === "trib" ? " through the creek" : ""}.`;
   setMsg(offer ? `${arrive} Pick a card for your tackle box, or skip.` : arrive);
   if (offer) { setTimeout(() => sound.offer(), 900); showTip("offer"); }
   window.scrollTo({ top: 0, behavior: "smooth" }); // new spot: back to the top so the offer and hand are in view
   if (spread) spread.setTarget(0);
   render();
+  if (first) { if (spread) showTip("spread"); else showTip("hand"); if (mode.canCatchBait) showTip("catch"); }
+  if (atMarina) return openMarina();
+  if (n.event) return mapEvent(n, n.event);
+  if (n.kind === "honey" && Math.random() < 0.3) return mapEvent(n, "boat");
 }
 
 // Reel in the spread: baits still on the hook go back in the bucket.
@@ -453,7 +473,9 @@ function render() {
     offerCards.appendChild(el);
   }
 
-  $("#spot-name").textContent = SPOT_NAMES[spot];
+  const here = trip?.pos ? lake.nodes[trip.pos] : null;
+  $("#spot-name").textContent = !here ? "Launch ramp" : here.kind === "spot" ? SPOT_NAMES[spot] : `${nodeName(here)} (${SPOT_NAMES[spot]})`;
+  if (here?.kind === "marina") $("#spot-name").textContent = "Marina";
   $("#spot-info").textContent = `${clock.period[0].toUpperCase() + clock.period.slice(1)} · caught here: ${caughtHere}${boosts.bite > 1 || boosts.hookup > 0 ? " · rig set" : ""}`;
 
   const handEl = $("#hand");
@@ -551,6 +573,7 @@ let cullOnly = null; // when set, only these fish can be culled (a "one over" sw
 
 function play(id) {
   const c = CARDS[id];
+  if (!trip.pos || atMarina) { setMsg(atMarina ? "No fishing at the marina. Move spots when you're ready." : "Pick your first stop on the map."); return; }
   if (spread && c.kind === "bait") return baitRod(id);
   if (c.kind === "boost") {
     sound.card();
@@ -781,27 +804,115 @@ $("#btn-keep").addEventListener("click", () => decide(true));
 $("#btn-release").addEventListener("click", () => decide(false));
 $("#btn-scale").addEventListener("click", weighPending);
 $("#btn-skip-offer").addEventListener("click", skipOffer);
-$("#btn-move").addEventListener("click", () => (has("sonar") ? showSonar() : newSpot()));
+$("#btn-move").addEventListener("click", () => openMap());
 
-// Sonar: see two spots before you run, and pick the one that suits your tackle box.
-function showSonar() {
-  let a = spotFor(), b = spotFor(), tries = 0;
-  while (b === a && tries++ < 10) b = spotFor();
-  const el = $("#sonar");
-  el.innerHTML = `<div class="offer-head"><strong>Sonar</strong><span class="sub">Pick your next spot.</span><button class="ghost small" id="btn-sonar-cancel">Stay</button></div><div class="sonar-choices"></div>`;
-  for (const sp of [...new Set([a, b])]) {
-    const fits = box.box.filter((id) => CARDS[id].spots?.includes(sp)).map((id) => CARDS[id].name);
+// ---------- The lake map ----------
+let mapSel = null;
+function mapOpen() { return !$("#lakemap").hidden; }
+function openMap() {
+  spread?.stop();
+  mapSel = null;
+  $("#lakemap").hidden = false;
+  paintMap(trip.pos ? "Pick your next stop. Solid lines go forward; dashed creek cuts cross to the next route." : "Pick your first stop. That's your route for the morning.");
+  const g = document.querySelector("#lake-svg .node.pick") || document.querySelector("#lake-svg .node");
+  setTimeout(() => g?.scrollIntoView({ block: "center" }), 30);
+}
+function closeMap() { $("#lakemap").hidden = true; }
+function paintMap(msg) {
+  drawLake($("#lake-svg"), lake, trip, selectNode, mapSel);
+  const here = trip.pos ? lake.nodes[trip.pos] : null;
+  $("#map-where").textContent = here ? `You're at ${nodeName(here)} · ${LANES[here.lane]} · row ${here.row}` : "Launch ramp";
+  $("#map-sub").textContent = `${Clock.format(clock.now)} · home ${travelMin()} min`;
+  const opts = mapOptions(lake, trip);
+  $("#map-msg").textContent = msg ?? (opts.length ? "Tap a lit-up spot." : "End of the line out here. Fish it out or head in.");
+  mapButtons(here && !atMarina ? [{ label: "Stay here", go: () => { closeMap(); resumeSpread(); } }] : []);
+}
+function mapButtons(list) {
+  const box = $("#map-actions");
+  box.innerHTML = "";
+  if (trip.pos) list = [...list, { label: `Head to weigh-in (${travelMin()} min)`, danger: true, go: () => { closeMap(); weighIn(); } }];
+  for (const b of list) {
     const btn = document.createElement("button");
-    btn.className = "card sonar-card";
-    btn.innerHTML = `<strong>${SPOT_NAMES[sp]}</strong><span class="card-where">${fits.length ? `Suits: ${fits.join(", ")}` : "Nothing in your box suits it"}</span>`;
-    btn.addEventListener("click", () => newSpot(false, sp));
-    el.querySelector(".sonar-choices").appendChild(btn);
+    btn.textContent = b.label;
+    btn.className = b.primary ? "primary" : b.danger ? "ghost danger" : "ghost";
+    btn.addEventListener("click", b.go);
+    box.appendChild(btn);
   }
-  el.querySelector("#btn-sonar-cancel").addEventListener("click", () => { el.hidden = true; });
-  el.hidden = false;
-  el.scrollIntoView({ behavior: "smooth", block: "center" }); // on a phone it can be off screen
+}
+function selectNode(id) {
+  const n = lake.nodes[id];
+  const o = mapOptions(lake, trip).find((x) => x.to === id);
+  const seen = trip.visited.has(id), known = seen || !n.event;
+  const stars = (trip.revealed.has(id) || seen) && known && n.q ? ` Sonar: ${"★".repeat(n.q)}.` : "";
+  mapSel = o ? id : null;
+  if (!o) return paintMap(seen ? "You've already fished that one. No doubling back." : `${nodeName(n, known)}: you can't get there from here.${stars}`);
+  const arrive = clock.now + o.min, back = runHome(n.row);
+  const tight = arrive + back > WEIGH_IN - 20;
+  const how = o.kind === "trib" ? "Creek cut to the next route" : o.kind === "ramp" ? "First stop, this picks your route" : "Forward";
+  drawLake($("#lake-svg"), lake, trip, selectNode, mapSel);
+  $("#map-msg").textContent = `${nodeName(n, known)}, ${LANES[n.lane]}. ${how}: ${o.min} min, there by ${Clock.format(arrive)}. Run home from there: ${back} min.${stars}${tight ? " That's cutting it close." : ""}`;
+  mapButtons([{ label: `Run there (${o.min} min)`, primary: true, go: () => goTo(o) }, { label: "Cancel", go: () => { mapSel = null; paintMap(); } }]);
+}
+function goTo(o) {
+  const n = lake.nodes[o.to];
+  const first = !trip.pos;
+  if (o.kind === "trib") trip.latUsed.add(n.row);
+  trip.path.push([trip.pos || "ramp", o.to]);
+  trip.pos = o.to;
+  trip.visited.add(o.to);
+  if (has("sonar")) revealAhead(lake, trip, n.row, 2);
+  closeMap();
+  newSpot(first, n, o);
+}
+
+// Events and the marina use one small choice card.
+function choiceCard(title, text, choices) {
+  spread?.stop();
+  $("#mev-title").textContent = title;
+  $("#mev-text").textContent = text;
+  const box = $("#mev-choices");
+  box.innerHTML = "";
+  for (const c of choices) {
+    const b = document.createElement("button");
+    b.className = c.primary ? "primary" : "ghost";
+    b.innerHTML = `${c.label}${c.note ? `<em>${c.note}</em>` : ""}`;
+    b.addEventListener("click", () => { $("#mapevent").hidden = true; c.go(); render(); });
+    box.appendChild(b);
+  }
+  $("#mapevent").hidden = false;
+}
+const after = (msg) => { setMsg(msg); render(); resumeSpread(); };
+function mapEvent(n, id) {
+  const E = {
+    boat: ["Boat on your spot", "Somebody's already sitting on it, trolling motor on high.", [
+      { label: "Fish around them", note: "Worse odds here", go: () => { boosts.bite *= 0.8; after("You work the edges they aren't hitting."); } },
+      { label: "Leave it to them", note: "Pick another stop", go: () => { boosts.bite *= 0.8; openMap(); } }]],
+    storm: ["Storm rolls in", "Wind's up and the sky's gone green.", [
+      { label: "Wait it out", note: "Lose 30 minutes", go: () => { clock.spend(30); after("It blows through. Back at it."); } },
+      { label: "Fish through it", note: "Slower bites the rest of the day", go: () => { dayMods.storm = true; boosts.bite *= 0.88; after("Rain gear on."); } }]],
+    stump: ["Hit a stump", "BANG. A stump just under the surface. The prop is dinged.", [
+      { label: "Limp on", note: "Lose 15 minutes. Every run costs 5 more until the Marina fixes it.", go: () => { clock.spend(15); trip.prop = true; after("Prop's dinged, but you're fishing."); } }]],
+    local: ["Local at the gas dock", "An old-timer leans over: \"Fishing out past here? Let me show you something.\"", [
+      { label: "Listen", note: "Shows how good the next 2 rows are", go: () => { revealAhead(lake, trip, n.row, 2); after("He marks a few spots on your map."); } }]],
+    busting: ["Fish busting on top", "Shad are flipping everywhere and bass are crashing them.", [
+      { label: "Get on them", note: "Big bite boost while you're here", go: () => { boosts.bite *= 1.6; after("Hurry, they won't stay up long!"); } }]],
+    barge: ["Barge coming through", "A tow pushes up the channel and churns the bottom.", [
+      { label: "Wait for it to pass", note: "Lose 20 minutes, then better bites here", go: () => { clock.spend(20); boosts.bite *= 1.3; after("Stirred-up water. Cats will be feeding."); } },
+      { label: "Move now", note: "Pick another stop", go: () => openMap() }]],
+  }[id];
+  choiceCard(E[0], E[1], E[2]);
+}
+function openMarina() {
+  const list = [], here = lake.nodes[trip.pos];
+  here.done ||= {};
+  if (trip.prop) list.push({ label: "Fix the prop", note: "10 minutes. Runs are back to normal.", go: () => { clock.spend(10); trip.prop = false; setMsg("Prop's fixed."); openMarina(); } });
+  if (!here.done.ask) list.push({ label: "Ask around", note: "10 minutes. See how good the next 2 rows are.", go: () => { here.done.ask = true; clock.spend(10); revealAhead(lake, trip, here.row, 2); setMsg("The bait shop guy marks a few spots on your map."); openMarina(); } });
+  if (!here.done.shop) list.push({ label: "Tackle shop", note: "10 minutes. Pick a card for your box.", go: () => { here.done.shop = true; clock.spend(10); offer = buildOffer(); setMsg("Pick a card for your tackle box, then tap Move spots."); render(); } });
+  list.push({ label: "Back on the water", primary: true, go: () => openMap() });
+  choiceCard("Marina", "Gas, bait and a little tackle shop at lake prices. No fish here.", list);
 }
 $("#btn-catch-bait").addEventListener("click", () => {
+  if (!trip.pos || atMarina) return setMsg("No fishing at the marina. Move spots when you're ready.");
   spread?.stop();
   clock.spend(CATCH_BAIT_MINUTES);
   const res = catchBait(spot);
@@ -995,6 +1106,7 @@ const TIPS = {
   bite: ["Fish on!", "Press and hold on the water to reel. Watch the tension meter on the left. If it hits the red, the line snaps. Let go to ease off, but the fish takes line back while you do."],
   landed: ["Keep, weigh or release", "Weights are your guess (the ~ number) until you weigh the fish. Weighing costs a minute. Your livewell holds 5 bass, or 3 catfish, like real catfish tournaments."],
   cull: ["Culling", "The livewell is full, so something has to go. Tap the fish you want to cull, or release the new one. Guesses can be off, so weigh the close calls."],
+  map: ["The lake map", "Each day the lake fans out from the ramp in three routes. Your first stop picks your route. Solid lines go forward a row, and you can't double back. Dashed creek cuts cross to the next route when a spot dies, but cost more time. Better water is farther out, and so is the run home. Stars show how good a spot is (Sonar shows them ahead)."],
   offer: ["New tackle", "Every time you move, you can add a new card or restock a bait. Skipping keeps your box lean, so your best cards come up more often."],
   talk: ["Dock talk", "Rumors from the field: who's catching, who's leading, and roughly where the cut line is. If you're short late in the day, it might be time to swing for a big one."],
   rules: ["Length limits", "Every stage posts length rules, like a minimum size or only one fish over a certain length. Weights and lengths are guesses until you weigh and measure a fish. Bring an illegal fish to weigh-in and it won't count, and it costs you a pound."],

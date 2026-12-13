@@ -105,7 +105,7 @@
       </div>
       <div class="row">
         <button id="btn-catch-bait" class="ghost" hidden>Catch bait</button>
-        <button id="btn-move" class="ghost">Move spots</button>
+        <button id="btn-move" class="ghost">Lake map</button>
         <button id="btn-weigh" class="ghost">Head to weigh-in</button>
       </div>
     </section>
@@ -156,6 +156,26 @@
 
   <div id="toast" class="toast" hidden role="alert"></div>
 
+  <div id="lakemap" class="overlay map-overlay" hidden role="dialog" aria-label="Lake map">
+    <div class="map-sheet">
+      <div class="map-head"><strong>Lake map</strong><span id="map-sub" class="sub"></span></div>
+      <div class="map-wrap"><svg id="lake-svg" class="map" viewBox="0 0 360 840" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div class="map-panel">
+        <p id="map-where" class="label"></p>
+        <p id="map-msg" class="lead"></p>
+        <div id="map-actions" class="row"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="mapevent" class="overlay" hidden role="dialog" aria-label="On the lake">
+    <div class="overlay-card">
+      <h2 id="mev-title"></h2>
+      <p id="mev-text"></p>
+      <div id="mev-choices" class="ev-choices"></div>
+    </div>
+  </div>
+
   <div id="headin" class="overlay" hidden role="dialog" aria-label="Time to head in">
     <div class="overlay-card">
       <h2>Time to head in</h2>
@@ -190,8 +210,12 @@
         <p>Fish a season on the tournament trail: Local Jackpot, Club Tournament, Regional, then the Championship. Each stage has a field of rival anglers, and only the top finishers make the cut. Win the Championship to win the season.</p>
         <h3>Your tackle box</h3>
         <p>Pick 5 cards before your first day. They carry through the season. At every spot you draw 3. Each card costs clock time and shows a Read (Strong, Fair, Poor) for this spot and today's conditions: season, wind, water clarity and cold fronts.</p>
+        <h3>The lake map</h3>
+        <p>Each day starts at the ramp with a map of the lake. Three routes fan out across 5 rows. Your first stop picks your route. Solid lines run forward a row (15 minutes), and you can't double back. Dashed creek cuts cross to the next route in the same row (25 minutes, once per row) when a spot dies.</p>
+        <p>Better water is farther out: stars show how good a spot is, and the rare Honey Hole holds the biggest fish. But the run home grows from 10 minutes at row 1 to 30 at row 5, so watch your Head in by time.</p>
+        <p>The Marina has no fish, but you can fix a dinged prop, ask around, or shop for a card. Spots marked "Something's up" hold an event: a boat on your spot, a storm, a stump, a helpful local, and more.</p>
         <h3>Moving spots</h3>
-        <p>Moving costs 20 minutes and redraws your hand. Each move also offers a new card or a bait refill. Skipping keeps your box lean so your best cards come up more often.</p>
+        <p>Tap Lake map to move. Each move redraws your hand and offers a new card or a bait refill. Skipping keeps your box lean so your best cards come up more often.</p>
         <h3>Fighting a fish</h3>
         <p>Press and hold on the water to reel. Keep the tension meter out of the red or the line snaps. Let go to ease off, but the fish takes line back. Tired fish give up line, so be patient with big ones.</p>
         <h3>Culling</h3>

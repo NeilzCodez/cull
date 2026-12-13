@@ -1,8 +1,8 @@
 // Boat upgrades bought at the dock. They last the rest of the season.
 
 export const UPGRADES = {
-  trolling: { name: "Trolling Motor", price: 250, text: "Moving spots takes 12 minutes instead of 20." },
-  sonar: { name: "Sonar", price: 300, text: "Before each move, see 2 spots and pick where to go." },
+  trolling: { name: "Trolling Motor", price: 250, text: "Every run across the lake takes 5 minutes less." },
+  sonar: { name: "Sonar", price: 300, text: "See how good spots are 2 rows ahead on the lake map." },
   bag: { name: "Bigger Tackle Bag", price: 300, text: "Draw 4 cards at every spot instead of 3." },
   drag: { name: "Heavy-Duty Drag", price: 200, text: "Line tension builds 20% slower in fights." },
   scale: { name: "Digital Scale", price: 100, text: "Weighing a fish takes no time." },

@@ -384,3 +384,27 @@ button.slot small { font-size: 11px; font-weight: 400; color: var(--muted); }
   .rod-card { padding: 8px; }
   #spread-hand .hand { grid-template-columns: 1fr 1fr; }
 }
+
+/* v0.7.0: the lake map */
+.map-overlay { align-items: flex-start; overflow-y: auto; padding: 8px; }
+.map-sheet { width: min(520px, 100%); display: flex; flex-direction: column; gap: 8px; margin: 0 auto; }
+.map-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 4px 0; }
+.map-head strong { color: var(--accent); font-size: 18px; }
+.map-wrap { border-radius: 14px; border: 1px solid var(--line); overflow: hidden; background: #2b3a22; }
+.map { width: 100%; height: auto; display: block; }
+.map .node { cursor: pointer; }
+.map .node text { pointer-events: none; }
+.map .pick circle.ring { animation: pickpulse 1s ease-in-out infinite; }
+@keyframes pickpulse { 50% { stroke-width: 6; opacity: 0.55; } }
+.map-panel {
+  position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  background: rgba(10, 42, 51, 0.98); border: 1px solid var(--line); border-radius: 14px;
+}
+.map-panel .label, .map-panel .lead { margin: 0; }
+.map-panel .row { flex-wrap: wrap; }
+.map-panel .row button { flex: 1 1 140px; }
+#mapevent { z-index: 92; }
+.ev-choices { display: flex; flex-direction: column; gap: 8px; }
+.ev-choices button { text-align: left; }
+.ev-choices em { display: block; font-style: normal; font-size: 13px; color: var(--muted); font-weight: 400; }
+.ev-choices .primary em { color: #064e3b; }
