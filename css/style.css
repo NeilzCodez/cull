@@ -420,3 +420,16 @@ button.slot small { font-size: 11px; font-weight: 400; color: var(--muted); }
 .results-recap:empty { display: none; }
 .results-recap p { margin: 6px 0; line-height: 1.45; }
 .results-recap .label { margin: 0 0 4px; }
+
+/* v0.7.3: tappable recap groups */
+.recap-group { border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; padding: 0 10px; }
+.recap-group summary { cursor: pointer; padding: 10px 0; font-weight: 700; list-style: none; }
+.recap-group summary::-webkit-details-marker { display: none; }
+.recap-group summary::after { content: " ▸"; color: var(--muted); }
+.recap-group[open] summary::after { content: " ▾"; }
+.recap-group.poor summary { color: var(--danger); }
+.recap-group.fair summary { color: var(--warn); }
+.recap-group.strong summary { color: var(--accent); }
+.recap-group ul { margin: 0 0 10px; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+.recap-group li { margin: 4px 0; }
+.recap-group .better { color: var(--accent); }

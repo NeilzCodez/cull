@@ -220,7 +220,7 @@ function startDay() {
   lake = makeLake(mode);
   trip = { pos: null, visited: new Set(), latUsed: new Set(), path: [], revealed: new Set(), prop: false, trolling: has("trolling") };
   dayMods = { storm: false };
-  stats = { reads: { Strong: 0, Fair: 0, Poor: 0 }, runMin: 0, weighMin: 0, fishMin: 0, lost: 0, missed: 0, early: 0, late: 0, thieves: 0, moves: 0, rows: new Set() };
+  stats = { log: [], reads: { Strong: 0, Fair: 0, Poor: 0 }, runMin: 0, weighMin: 0, fishMin: 0, lost: 0, missed: 0, early: 0, late: 0, thieves: 0, moves: 0, rows: new Set() };
   if (has("sonar")) revealAhead(lake, trip, 0, 2);
   atMarina = false;
   spot = null; hand = []; boosts = freshBoosts(); caughtHere = 0; pending = null; offer = null; busy = false; culling = false;
@@ -328,7 +328,7 @@ function baitRod(id) {
   if (i < 0) { setMsg("All your rods are fishing. Tap Rebait on a rod to swap its bait."); return; }
   if (box.usesLeft(id) <= 0) return;
   spread.setChoosing(false);
-  stats.reads[readOf(c).label]++;
+  logPlay(c, id);
   box.spend(id);
   const old = spread.rods[i].bait;
   clock.spend(1);
@@ -466,7 +466,29 @@ function readOf(c) {
   for (const t of c.good || []) if (tags.has(t)) why.push(`${TAG_WORDS[t] || t} helps`);
   for (const t of c.bad || []) if (tags.has(t)) why.push(`${TAG_WORDS[t] || t} hurts`);
   if (mode.tempo === "fast" && caughtHere >= 2) why.push("fish here are spooked");
-  return { label, cls: { Strong: "good", Fair: "fair", Poor: "poor" }[label], why };
+  const here = trip?.pos ? lake.nodes[trip.pos] : null;
+  if (here?.q === 1) why.push("weak water (1-star spot)");
+  else if (here?.q >= 3) why.push("good water");
+  if (c.bite < 0.85) why.push("a slow-biting bait (bigger fish)");
+  return { label, p, cls: { Strong: "good", Fair: "fair", Poor: "poor" }[label], why };
+}
+
+// Remember each play for the recap: what you threw, where, how it read, and whether your hand had something better.
+function logPlay(c, cid) {
+  const r = readOf(c);
+  const why = r.why.map((w) => (w === "wrong spot" ? `wrong spot (it fits ${c.spots.map((s) => SPOT_NAMES[s]).join(" or ")})` : w));
+  let better = null;
+  for (const id of hand) {
+    const o = CARDS[id];
+    if (id === cid || o.kind === "boost" || !box.box.includes(id) || box.usesLeft(id) <= 0) continue;
+    if (spread && o.kind !== "bait") continue;
+    if (cond.artificialOnly && o.live) continue;
+    const ro = readOf(o);
+    const rank = { Poor: 0, Fair: 1, Strong: 2 };
+    if (rank[ro.label] > rank[r.label] && (!better || ro.p > better.p)) better = { name: o.name, label: ro.label, p: ro.p };
+  }
+  stats.reads[r.label]++;
+  stats.log.push({ time: Clock.format(clock.now), card: c.name, spot: SPOT_NAMES[spot], label: r.label, why, better, caught: false });
 }
 
 function render() {
@@ -628,7 +650,7 @@ function play(id) {
   }
 
   sound.cast();
-  stats.reads[readOf(c).label]++;
+  logPlay(c, id);
   const tags = conditionTags(cond, clock.period);
   const r = playCard({ card: c, mode, spot, tags, boosts, caughtHere });
   clock.spend(r.minutes);
@@ -1037,7 +1059,20 @@ function recap(res) {
   const R = stats.reads, plays = R.Strong + R.Fair + R.Poor;
   if (plays) {
     const pct = Math.round((100 * R.Strong) / plays);
-    out.push(`<p><strong>Card choice:</strong> ${R.Strong} Strong, ${R.Fair} Fair, ${R.Poor} Poor ${spread ? "baits" : "plays"}. ${pct >= 50 ? "Nice, you fished your best cards." : R.Poor > R.Strong ? "Too many Poor reads. Strong cards get about twice the bites, so move when your hand doesn't fit the spot." : "Look for more Strong reads: move to spots your cards fit."}</p>`);
+    out.push(`<p><strong>Card choice:</strong> ${pct >= 50 ? "Nice, you fished your best cards." : R.Poor > R.Strong ? "Too many Poor reads. A Strong card gets about twice the bites of a Poor one." : "Look for more Strong reads: move to spots your cards fit."} Tap a group to see each ${spread ? "bait" : "play"}.</p>`);
+    for (const label of ["Poor", "Fair", "Strong"]) {
+      const all = stats.log.filter((e) => e.label === label);
+      if (!all.length) continue;
+      // Fold repeats of the same card at the same spot into one line.
+      const list = [];
+      for (const e of all) {
+        const prev = list[list.length - 1];
+        if (prev && prev.card === e.card && prev.spot === e.spot && prev.why.join() === e.why.join()) prev.n++;
+        else list.push({ ...e, n: 1 });
+      }
+      const items = list.map((e) => `<li><strong>${e.time}</strong> ${e.card} on ${e.spot}${e.n > 1 ? ` (${e.n} times)` : ""}: ${e.why.join(", ")}.${e.better ? ` <span class="better">Better in your hand: ${e.better.name} (${e.better.label}).</span>` : label === "Poor" ? ` <span class="better">Nothing in your hand fit. Moving was the better play.</span>` : ""}</li>`).join("");
+      out.push(`<details class="recap-group ${label.toLowerCase()}"><summary>${all.length} ${label} ${spread ? (all.length === 1 ? "bait" : "baits") : all.length === 1 ? "play" : "plays"}</summary><ul>${items}</ul></details>`);
+    }
   }
   const day = clock.now - START;
   out.push(`<p><strong>Your time:</strong> ${stats.fishMin} min fishing, ${stats.runMin} min running the boat (${stats.moves} moves${stats.weighMin ? `, ${stats.weighMin} min weighing` : ""}).${stats.runMin > day * 0.3 ? " That's a lot of driving. Fish a good spot longer." : ""}</p>`);
