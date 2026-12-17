@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#041a21">
+  <title>Cull prototype: Find the Pattern</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="pattern.css">
+</head>
+<body>
+  <main>
+    <section id="intro" class="screen center">
+      <p class="label">Prototype</p>
+      <h1 class="proto-title">Find the Pattern</h1>
+      <p class="lead intro-text">Today the bass are doing one thing. Nobody will tell you what. Read it from the fish and the lake, lock it in, and run it.</p>
+      <ul class="intro-list">
+        <li><strong>The pattern has 3 pieces:</strong> where they are (points, flats, cover, bluffs), how deep (shallow, mid, deep) and what they're eating (shad, crawfish, bluegill).</li>
+        <li><strong>Pick a lure and a color, then cast.</strong> The lure sets the depth, the color matches the forage, and the spot sets where.</li>
+        <li><strong>Search baits</strong> (marked 🔍) get fewer bites but tell you more when something hits.</li>
+        <li><strong>Watch how the fish act.</strong> Bunches of solid fish mean you're on it. Short fish and bumps mean you're not.</li>
+        <li><strong>Read the lake.</strong> Spots marked 👁 have something to notice. Not everything you see means something.</li>
+        <li><strong>Lock in each piece</strong> in your Notebook. Every correct lock boosts your bites and size. A wrong lock costs you nothing but time on bad water. Rethinking a piece takes 10 minutes.</li>
+        <li>Fish can move at midday. Weigh-in is at 3:00, and the pattern is revealed there.</li>
+      </ul>
+      <p class="label">Who are you today?</p>
+      <div class="arch-pick">
+        <button class="ghost arch on" data-arch="regular">Weekend angler<em>You see what you see.</em></button>
+        <button class="ghost arch" data-arch="oldtimer">Old Timer<em>Morning wisdom, and he reads the lake out loud.</em></button>
+      </div>
+      <button id="btn-start" class="primary">Launch the boat</button>
+      <p class="sub"><a href="../../">Back to the real game</a></p>
+    </section>
+
+    <section id="lake" class="screen" hidden>
+      <div class="proto-bar">
+        <div><span id="clock" class="p-clock">6:00 AM</span><span class="sub wi">Weigh-in 3:00</span></div>
+        <button id="btn-notebook" class="ghost small">Notebook <span id="lock-count">0/3</span></button>
+        <div class="bar-right"><span id="bag" class="p-bag">0 lb</span><span id="home" class="sub">Home 0m</span></div>
+      </div>
+      <div class="map-wrap"><svg id="map" class="map" viewBox="0 0 360 840" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div id="panel" class="panel">
+        <p id="where" class="label">Launch ramp</p>
+        <p id="msg" class="lead">Pick your first stop.</p>
+        <div id="tackle" hidden>
+          <div id="lures" class="chips-row"></div>
+          <div id="colors" class="chips-row"></div>
+        </div>
+        <div id="actions" class="row"></div>
+        <ul id="well" class="well"></ul>
+      </div>
+    </section>
+
+    <section id="summary" class="screen center" hidden>
+      <h2 id="sum-title" class="results-title">Weigh-in</h2>
+      <div id="sum-body" class="results-body"></div>
+      <div class="row"><button id="btn-again" class="primary">New day</button></div>
+      <p class="sub">Tell Claude what felt good and what didn't.</p>
+    </section>
+  </main>
+
+  <div id="notebook" class="overlay" hidden>
+    <div class="overlay-card notebook">
+      <h2>Notebook</h2>
+      <p class="sub">Numbers are fish / casts so far. Tap an option to lock it in. Tap a locked one to rethink it (10 min).</p>
+      <div id="nb-board"></div>
+      <h3>What you've noticed</h3>
+      <ul id="nb-clues" class="nb-clues"></ul>
+      <button id="btn-nb-close" class="primary">Back to fishing</button>
+    </div>
+  </div>
+
+  <div id="event" class="overlay" hidden>
+    <div class="overlay-card">
+      <h2 id="ev-title"></h2>
+      <p id="ev-text" class="lead"></p>
+      <button id="btn-ev-ok" class="primary">OK</button>
+    </div>
+  </div>
+
+  <script type="module" src="pattern.js"></script>
+</body>
+</html>

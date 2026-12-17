@@ -1,0 +1,77 @@
+.proto-title { font-size: clamp(36px, 9vw, 64px); margin: 0; color: var(--accent); }
+.intro-text { max-width: 560px; }
+.intro-list { text-align: left; max-width: 560px; line-height: 1.5; padding-left: 20px; }
+.intro-list li { margin: 4px 0; }
+#intro a { color: var(--accent); }
+.sonar-opt { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; }
+
+.proto-bar {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; background: rgba(4, 26, 33, 0.96); border: 1px solid var(--line); border-top: none; border-radius: 0 0 12px 12px;
+}
+.proto-bar > div { display: flex; flex-direction: column; }
+.bar-right { align-items: flex-end; }
+.p-clock { font-size: 22px; font-weight: 800; }
+.p-bag { font-weight: 700; color: var(--accent); }
+.proto-bar.warn .p-clock, .proto-bar.warn #home { color: var(--warn); }
+.proto-bar.late .p-clock, .proto-bar.late #home { color: var(--danger); }
+
+.map-wrap { border-radius: 14px; border: 1px solid var(--line); overflow: hidden; background: #2b3a22; }
+.map { width: 100%; height: auto; display: block; }
+.map .node { cursor: pointer; }
+.map .node text { pointer-events: none; }
+.map .pick circle.ring { animation: pickpulse 1s ease-in-out infinite; }
+@keyframes pickpulse { 50% { stroke-width: 6; opacity: 0.55; } }
+
+.panel {
+  position: sticky; bottom: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; background: rgba(10, 42, 51, 0.97); border: 1px solid var(--line); border-radius: 14px;
+}
+.panel .label, .panel .lead { margin: 0; }
+.panel .row { flex-wrap: wrap; }
+.panel .row button { flex: 1 1 140px; }
+.well { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.well li { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.well li.big { color: var(--accent); border-color: var(--accent); }
+
+.ev-choices { display: flex; flex-direction: column; gap: 8px; }
+.ev-choices button { text-align: left; }
+.ev-choices em { display: block; font-style: normal; font-size: 13px; color: var(--muted); font-weight: 400; }
+
+@media (max-width: 600px) {
+  .panel { padding: 10px; }
+  .panel .row button { flex: 1 1 120px; min-height: 44px; }
+}
+
+.arch-pick { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: 560px; }
+.arch { flex: 1 1 200px; text-align: left; }
+.arch em, .lure em { display: block; font-style: normal; font-size: 12px; color: var(--muted); font-weight: 400; }
+.arch.on { border-color: var(--accent); background: rgba(94, 234, 212, 0.12); }
+.proto-bar { align-items: center; }
+#btn-notebook { padding: 6px 10px; }
+#btn-notebook.flash { border-color: var(--warn); color: var(--warn); }
+.chips-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.chips-row button { flex: 1 1 30%; padding: 8px 6px; font-size: 13px; min-height: 40px; }
+.chips-row button.on { border-color: var(--accent); background: rgba(94, 234, 212, 0.16); color: var(--text); }
+.notebook h3 { margin: 10px 0 0; font-size: 15px; color: var(--warn); }
+.nb-piece { margin-top: 8px; }
+.nb-piece .label { margin: 0 0 4px; }
+.nb-opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.nb-opts button { flex: 1 1 22%; padding: 8px 4px; font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.nb-opts button small { color: var(--muted); font-size: 11px; }
+.nb-opts button.locked { border-color: var(--warn); color: var(--warn); background: rgba(251, 191, 36, 0.1); }
+.nb-clues { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+.nb-clues .read { color: var(--accent); }
+.reveal td, .reveal th { padding: 4px 8px; text-align: left; }
+.reveal { border-collapse: collapse; margin: 8px auto; }
+.reveal .ok { color: var(--accent); }
+.reveal .bad { color: var(--danger); }
+
+.p-clock { white-space: nowrap; font-size: 20px; }
+.proto-bar .sub { white-space: nowrap; }
+@media (max-width: 600px) {
+  .p-clock { font-size: 17px; }
+  .proto-bar .wi { display: none; }
+  #btn-notebook { font-size: 14px; }
+  .nb-opts button { flex: 1 1 40%; }
+}
