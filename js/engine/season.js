@@ -7,7 +7,7 @@ import { RULES } from "../data/rules.js";
 import { ruleById } from "./rules.js";
 
 export const STAGES = [
-  { id: "local", name: "Local Jackpot", days: 1, field: 20, cut: 10, landBonus: -0.06 },
+  { id: "local", name: "Local Jackpot", days: 1, field: 20, cut: 10, landBonus: -0.14 }, // easier: learn the game here
   { id: "club", name: "Club Tournament", days: 2, field: 16, cut: 8, landBonus: -0.02 },
   { id: "regional", name: "Regional", days: 2, field: 12, cut: 5, landBonus: 0.02 },
   { id: "champ", name: "Championship", days: 3, field: 8, cut: 1, landBonus: 0.03 },

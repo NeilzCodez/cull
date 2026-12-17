@@ -191,6 +191,7 @@ let field, talkIdx, talkFeed, talkEst;
 let spread = null;
 let lastCastOff = false; // a bait flew off on the last cast
 let lake, trip, dayMods, atMarina = false; // the day's lake map and your route on it
+let stats; // what happened today, for the coaching recap at weigh-in
 
 function startDay() {
   clock = new Clock({ start: START, weighIn: WEIGH_IN });
@@ -219,6 +220,7 @@ function startDay() {
   lake = makeLake(mode);
   trip = { pos: null, visited: new Set(), latUsed: new Set(), path: [], revealed: new Set(), prop: false, trolling: has("trolling") };
   dayMods = { storm: false };
+  stats = { reads: { Strong: 0, Fair: 0, Poor: 0 }, runMin: 0, weighMin: 0, fishMin: 0, lost: 0, missed: 0, early: 0, late: 0, thieves: 0, moves: 0, rows: new Set() };
   if (has("sonar")) revealAhead(lake, trip, 0, 2);
   atMarina = false;
   spot = null; hand = []; boosts = freshBoosts(); caughtHere = 0; pending = null; offer = null; busy = false; culling = false;
@@ -241,12 +243,19 @@ function makeSpread() {
       daylight: () => Math.min(1, (clock.now - START) / 120),
       minute: () => {
         clock.spend(1);
+        stats.fishMin++;
         paintClockBar(livewell.estimatedBag(), livewell.allWeighed);
         checkDockTalk();
         return $("#headin").hidden; // the head-in prompt stops the clock
       },
       changed: renderRods,
-      event: (text) => setMsg(text),
+      event: (text, kind) => {
+        if (kind === "early") stats.early++;
+        else if (kind === "late") stats.late++;
+        else if (kind === "missed") stats.missed++;
+        else if (kind === "thief") stats.thieves++;
+        setMsg(text);
+      },
       fishOn: (rod) => hookedOnRod(rod),
     },
   });
@@ -319,6 +328,7 @@ function baitRod(id) {
   if (i < 0) { setMsg("All your rods are fishing. Tap Rebait on a rod to swap its bait."); return; }
   if (box.usesLeft(id) <= 0) return;
   spread.setChoosing(false);
+  stats.reads[readOf(c).label]++;
   box.spend(id);
   const old = spread.rods[i].bait;
   clock.spend(1);
@@ -371,6 +381,9 @@ function spotFor() {
 function newSpot(first, n, o) {
   if (spread) reelUp();
   clock.spend(o.min);
+  stats.runMin += o.min;
+  stats.moves++;
+  stats.rows.add(n.row);
   if (!first) sound.motor();
   spot = n.spot;
   atMarina = n.kind === "marina";
@@ -442,6 +455,20 @@ function skipOffer() {
   render();
 }
 
+// How well a card fits right now, and why. Used for the card's Read line and the day recap.
+const TAG_WORDS = { windy: "wind", calm: "calm water", clear: "clear water", stained: "stained water", cold: "cold water", warm: "warm water", front: "the front", lowLight: "low light" };
+function readOf(c) {
+  const tags = conditionTags(cond, clock.period);
+  const p = biteChance({ card: c, mode, spot, tags, boosts, caughtHere }) / BASE_BITE[mode.tempo];
+  const label = p >= 1.2 ? "Strong" : p >= 0.75 ? "Fair" : "Poor";
+  const why = [];
+  why.push(c.spots?.includes(spot) ? "fits this spot" : "wrong spot");
+  for (const t of c.good || []) if (tags.has(t)) why.push(`${TAG_WORDS[t] || t} helps`);
+  for (const t of c.bad || []) if (tags.has(t)) why.push(`${TAG_WORDS[t] || t} hurts`);
+  if (mode.tempo === "fast" && caughtHere >= 2) why.push("fish here are spooked");
+  return { label, cls: { Strong: "good", Fair: "fair", Poor: "poor" }[label], why };
+}
+
 function render() {
   const tags = conditionTags(cond, clock.period);
   $("#hud-time").textContent = Clock.format(clock.now);
@@ -504,9 +531,8 @@ function render() {
     const used = c.kind === "boost" && boosts.used?.includes(id);
     let footer = "";
     if (c.kind !== "boost" && !lost && !empty && !banned) {
-      const p = biteChance({ card: c, mode, spot, tags, boosts, caughtHere }) / BASE_BITE[mode.tempo];
-      const read = p >= 1.2 ? ["Strong", "good"] : p >= 0.75 ? ["Fair", "fair"] : ["Poor", "poor"];
-      footer = `<span class="card-read ${read[1]}">Read: ${read[0]}</span>`;
+      const r = readOf(c);
+      footer = `<span class="card-read ${r.cls}">Read: ${r.label}<small>${r.why.join(" · ")}</small></span>`;
     }
     if (c.uses) footer += `<span class="card-uses">${box.usesLeft(id)} left</span>`;
     const el = cardEl(c, { banned, footer });
@@ -558,6 +584,7 @@ function slotTap(i) {
   }
   sound.weigh();
   clock.spend(weighMin());
+  stats.weighMin += weighMin();
   f.weighed = true;
   const prob = sizeProblem(rule(), f);
   if (prob) {
@@ -601,9 +628,11 @@ function play(id) {
   }
 
   sound.cast();
+  stats.reads[readOf(c).label]++;
   const tags = conditionTags(cond, clock.period);
   const r = playCard({ card: c, mode, spot, tags, boosts, caughtHere });
   clock.spend(r.minutes);
+  stats.fishMin += r.minutes;
   const used = baitUsed(c, r, mode.castsPerPlay);
   if (used) box.spend(id);
   const baitNote = used && !r.bite ? ` Your ${c.name.toLowerCase()} washed off.` : "";
@@ -619,6 +648,7 @@ function play(id) {
   }
 
   if (!hookset(c, boosts)) {
+    stats.missed++;
     sound.miss();
     setMsg(mode.tempo === "slow" ? "The rod loaded up, then went slack. Missed it." : "Blowup! Swung and missed.");
     return render();
@@ -648,6 +678,7 @@ function beginFight(fish, rod = null) {
       clock.spend(mode.tempo === "slow" ? 8 : 2);
       busy = false;
       if (rod) spread.empty(rod, result === "landed" ? "" : "the fish took your rig");
+      if (result !== "landed") stats.lost++;
       if (result === "landed") {
         pending = fish;
         setMsg(`Landed a ${fish.name}. Looks like about ${fish.estLb} lb and ${fish.estLen} in.${lengthHint(fish)} Keep it, weigh it, or release it?`);
@@ -713,6 +744,7 @@ function decide(keep) {
 function weighPending() {
   sound.weigh();
   clock.spend(weighMin());
+  stats.weighMin += weighMin();
   pending.weighed = true;
   const prob = sizeProblem(rule(), pending);
   if (prob) {
@@ -946,6 +978,7 @@ $("#btn-weigh").addEventListener("click", weighIn);
 // ---------- Weigh-in ----------
 function weighIn() {
   if (spread) reelUp();
+  stats.runMin += travelMin();
   clock.spend(travelMin());
   const late = clock.lateResult();
   const raw = livewell.bagWeight();
@@ -986,6 +1019,7 @@ function weighIn() {
   $("#results-fish").innerHTML = [...livewell.fish].sort((a, b) => b.weightLb - a.weightLb)
     .map((f) => `<li class="${judged.tossed.some((t) => t.fish === f) ? "tossed" : ""}"><span>${f.name} <em>${f.lengthIn} in</em></span><span>${f.weightLb} lb${f.weighed ? "" : ` <em>(guessed ${f.estLb})</em>`}</span></li>`).join("");
   renderLeaderboard(res, st);
+  $("#results-recap").innerHTML = recap(res);
 
   advance(season);
   if (season.over) clearSeason(); else saveSeason(season);
@@ -995,6 +1029,36 @@ function weighIn() {
   resetEndButtons();
   show("results");
   showTip("board");
+}
+
+// Coaching recap: what went right and wrong today, and what the winner did.
+function recap(res) {
+  const out = [];
+  const R = stats.reads, plays = R.Strong + R.Fair + R.Poor;
+  if (plays) {
+    const pct = Math.round((100 * R.Strong) / plays);
+    out.push(`<p><strong>Card choice:</strong> ${R.Strong} Strong, ${R.Fair} Fair, ${R.Poor} Poor ${spread ? "baits" : "plays"}. ${pct >= 50 ? "Nice, you fished your best cards." : R.Poor > R.Strong ? "Too many Poor reads. Strong cards get about twice the bites, so move when your hand doesn't fit the spot." : "Look for more Strong reads: move to spots your cards fit."}</p>`);
+  }
+  const day = clock.now - START;
+  out.push(`<p><strong>Your time:</strong> ${stats.fishMin} min fishing, ${stats.runMin} min running the boat (${stats.moves} moves${stats.weighMin ? `, ${stats.weighMin} min weighing` : ""}).${stats.runMin > day * 0.3 ? " That's a lot of driving. Fish a good spot longer." : ""}</p>`);
+  const far = Math.max(0, ...stats.rows);
+  if (far && far <= 2) out.push(`<p><strong>Where:</strong> you stayed close to the ramp (row ${far}). Better water is farther out; run out early and work back toward the ramp.</p>`);
+  const bits = [];
+  if (stats.lost) bits.push(`${stats.lost} lost in the fight`);
+  if (stats.missed) bits.push(`${stats.missed} missed on the hookset`);
+  if (stats.early) bits.push(`${stats.early} set too early`);
+  if (stats.late) bits.push(`${stats.late} set too late`);
+  if (bits.length) out.push(`<p><strong>The ones that got away:</strong> ${bits.join(", ")}.${stats.early + stats.late >= 2 ? " Wait for the rod to load up, then set the hook right away." : stats.lost >= 2 ? " In the fight, let off when the meter climbs into the red." : ""}</p>`);
+  // What the best rival did today.
+  const top = [...res.rows].filter((r) => r.id !== PLAYER).sort((a, b) => (b.today ?? 0) - (a.today ?? 0))[0];
+  if (top && field[top.id]?.length) {
+    const fish = field[top.id];
+    const most = (k) => { const m = {}; for (const f of fish) m[f[k]] = (m[f[k]] || 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1])[0]?.[0]; };
+    const sp = most("spot"), card = most("card");
+    const a = anglerById(top.id, season);
+    if (a && SPOT_NAMES[sp] && CARDS[card]) out.push(`<p><strong>Best rival bag today:</strong> ${a.name} caught most of the fish on ${SPOT_NAMES[sp]} with ${CARDS[card].name}.</p>`);
+  }
+  return `<p class="label">Day recap</p>${out.join("")}`;
 }
 
 function renderLeaderboard(res, st) {

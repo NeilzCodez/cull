@@ -107,7 +107,7 @@ export function simulateDay(angler, mode, cond, { landBonus = 0, box: boxIds, tr
         clock.spend(mode.tempo === "slow" ? 8 : 2);
         if (Math.random() < land) {
           const fish = rollFish(mode, c, boosts);
-          catches.push({ t: clock.now, weightLb: fish.weightLb, lengthIn: fish.lengthIn, species: fish.species, name: fish.name });
+          catches.push({ t: clock.now, weightLb: fish.weightLb, lengthIn: fish.lengthIn, species: fish.species, name: fish.name, spot, card: id });
           caughtHere++;
           misses = 0;
         } else misses++;

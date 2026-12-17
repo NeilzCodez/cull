@@ -413,3 +413,10 @@ button.slot small { font-size: 11px; font-weight: 400; color: var(--muted); }
 .pace { gap: 6px; }
 .pace button { flex: 1 1 0; padding: 8px 6px; }
 .pace button.on { border-color: var(--accent); background: rgba(94, 234, 212, 0.16); color: var(--text); }
+
+/* v0.7.2: read reasons and day recap */
+.card-read small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: 0; text-transform: none; margin-top: 2px; }
+.results-recap { text-align: left; width: min(560px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+.results-recap:empty { display: none; }
+.results-recap p { margin: 6px 0; line-height: 1.45; }
+.results-recap .label { margin: 0 0 4px; }
