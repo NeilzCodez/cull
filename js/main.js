@@ -283,17 +283,31 @@ function renderRods() {
       e.preventDefault();
       const r = spread.rods[+b.dataset.i];
       if (busy || pending || offer || paused) return;
-      if (r.phase === "empty") { spread.setTarget(r.i); setMsg(`Rod ${r.i + 1}: tap a bait below.`); return; }
+      if (r.phase === "empty") {
+        if (spread.choosing && spread.target === r.i) { spread.setChoosing(false); setMsg("Okay, clock's running."); return; }
+        spread.setTarget(r.i); spread.setChoosing(true);
+        setMsg(`Rod ${r.i + 1}: tap a bait below. The clock waits while you pick (tap the rod again to cancel).`);
+        return;
+      }
       spread.tap(r.i);
     });
   }
   for (const b of wrap.querySelectorAll(".rod-swap")) {
-    b.addEventListener("click", () => { spread.setTarget(+b.dataset.i); setMsg(`Rod ${+b.dataset.i + 1}: tap a bait below to swap it.`); });
+    b.addEventListener("click", () => {
+      const i = +b.dataset.i;
+      if (spread.choosing && spread.target === i) { spread.setChoosing(false); setMsg("Okay, clock's running."); return; }
+      spread.setTarget(i); spread.setChoosing(true);
+      setMsg(`Rod ${i + 1}: tap a bait below to swap it. The clock waits while you pick (tap Rebait again to cancel).`);
+    });
   }
-  const ff = $("#btn-ff");
-  ff.textContent = spread.ff ? "Normal speed" : "Fast forward";
-  ff.disabled = !spread.anyBaited();
-  $("#spread-status").textContent = spread.tense() ? "Something's on..." : spread.anyBaited() ? (spread.ff ? "Fast forward" : "Rods are fishing. The clock is running.") : "Bait a rod to start fishing. The clock waits until you do.";
+  for (const b of document.querySelectorAll("#pace button")) {
+    b.classList.toggle("on", b.dataset.pace === spread.pace);
+    b.disabled = !spread.anyBaited();
+  }
+  $("#spread-status").textContent = spread.choosing ? `Clock paused: pick a bait for rod ${spread.target + 1}.`
+    : spread.tense() ? "Something's on..."
+    : spread.anyBaited() ? ({ slow: "Rods are fishing. Slow pace.", normal: "Rods are fishing. The clock is running.", fast: "Fast forward" })[spread.pace]
+    : "Bait a rod to start fishing. The clock waits until you do.";
 }
 
 // Put a bait card on a rod: the picked rod, else the first empty one.
@@ -304,6 +318,7 @@ function baitRod(id) {
   if (!r || !(r.phase === "empty" || r.phase === "idle")) i = spread.rods.findIndex((x) => x.phase === "empty");
   if (i < 0) { setMsg("All your rods are fishing. Tap Rebait on a rod to swap its bait."); return; }
   if (box.usesLeft(id) <= 0) return;
+  spread.setChoosing(false);
   box.spend(id);
   const old = spread.rods[i].bait;
   clock.spend(1);
@@ -345,7 +360,7 @@ function resumeSpread() {
   if (busy || pending || paused || !$("#headin").hidden || !$("#pause").hidden) return;
   spread.start();
 }
-$("#btn-ff").addEventListener("click", () => { spread?.toggleFF(); });
+for (const b of document.querySelectorAll("#pace button")) b.addEventListener("click", () => spread?.setPace(b.dataset.pace));
 
 function spotFor() {
   let r = Math.random();
@@ -388,6 +403,7 @@ function newSpot(first, n, o) {
 // Reel in the spread: baits still on the hook go back in the bucket.
 function reelUp() {
   spread.stop();
+  spread.setChoosing(false);
   for (const id of spread.clear()) box.uses[id] = (box.uses[id] || 0) + 1;
 }
 

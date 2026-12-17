@@ -7,7 +7,8 @@
 // and reports back through callbacks.
 
 export const SPREAD = {
-  SPEED: 2,          // game minutes per real second while watching
+  SPEED: 1.2,        // game minutes per real second while watching (a full day is about 7.5 real minutes)
+  SLOW_SPEED: 0.6,   // slow pace, for players who want more time to think
   FF_SPEED: 6,       // fast forward
   TENSE_SPEED: 0.5,  // the clock slows while a rod is tapping or loading
   BITE_SCALE: 0.45,  // overall bite rate
@@ -23,7 +24,7 @@ export function createSpread({ canvas, rodCount, hooks }) {
   //        changed() when rod states change, fishOn(rod), event(text), sound
   const rods = [];
   for (let i = 0; i < rodCount; i++) rods.push(newRod(i));
-  let running = false, ff = false, raf = 0, last = 0, carry = 0, target = 0;
+  let running = false, pace = "normal", choosing = false, raf = 0, last = 0, carry = 0, target = 0;
 
   function newRod(i) {
     return { i, bait: null, phase: "empty", t: 0, bend: 0, jitter: 0, nextTap: 0, thief: false, msg: "" };
@@ -33,11 +34,16 @@ export function createSpread({ canvas, rodCount, hooks }) {
 
   const api = {
     rods,
-    get ff() { return ff; },
+    get ff() { return pace === "fast"; },
+    get pace() { return pace; },
+    get choosing() { return choosing; },
     get target() { return target; },
     setTarget(i) { target = i; hooks.changed(); },
+    setPace(p) { pace = p; hooks.changed(); },
+    // While you're picking a bait for a rod, the clock holds.
+    setChoosing(on) { choosing = on; hooks.changed(); },
     setRodCount(n) { while (rods.length < n) rods.push(newRod(rods.length)); },
-    toggleFF() { ff = !ff; hooks.changed(); return ff; },
+    toggleFF() { pace = pace === "fast" ? "normal" : "fast"; hooks.changed(); return pace === "fast"; },
     tense() { return rods.some((r) => r.phase === "taps" || r.phase === "load"); },
     anyBaited() { return rods.some((r) => r.bait); },
 
@@ -110,10 +116,10 @@ export function createSpread({ canvas, rodCount, hooks }) {
   }
 
   function update(dt) {
-    if (!api.anyBaited()) return; // nothing in the water: the clock waits for you
+    if (!api.anyBaited() || choosing) return; // nothing in the water, or you're picking a bait: the clock waits
     const tense = api.tense();
-    if (tense && ff) { ff = false; hooks.changed(); }
-    const speed = tense ? SPREAD.TENSE_SPEED : ff ? SPREAD.FF_SPEED : SPREAD.SPEED;
+    if (tense && pace === "fast") { pace = "normal"; hooks.changed(); }
+    const speed = tense ? SPREAD.TENSE_SPEED : pace === "fast" ? SPREAD.FF_SPEED : pace === "slow" ? SPREAD.SLOW_SPEED : SPREAD.SPEED;
     const mins = dt * speed;
     carry += mins;
     while (carry >= 1) {
